@@ -16,8 +16,7 @@ enum class Element(val icon: String, val label: String) {
 enum class CardType {
     ATTACK,
     SKILL,
-    POWER,
-    TRAUMA
+    POWER
 }
 
 @Serializable
@@ -104,10 +103,10 @@ enum class CardEffectKind {
     ALLY_ADVANCE_SHIELD,
     TEMPO_OVERDRIVE,
     CHRONO_SNIPE,
-    LIGHT_HEAL,
-    HOLY_BARRIER_EP,
+    SMITE_LIGHT_HEAL,
+    LIGHT_HEAL_BUFF,
+    HOLY_BARRIER_STRIKE,
     DIVINE_STRIKE_BUFF,
-    PURIFY_CLEANSE,
     RADIANT_NOVA,
     FIRE_SLASH,
     FIREBALL_AOE,
@@ -121,7 +120,7 @@ enum class CardEffectKind {
     HEADSHOT_EXECUTE,
     BLOOD_DRAIN,
     CRIMSON_PACT,
-    STRESS_FEAST,
+    BLOOD_REVENGE,
     SANGUINE_NOVA,
     BLOOD_SHIELD,
     ICE_LANCE,
@@ -139,7 +138,7 @@ enum class CardEffectKind {
     DARK_HARVEST_EP,
     SHADOW_STEP,
     DEATH_SENTENCE,
-    // Neutral / Generic Cards
+    // Neutral / Generic Cards (18)
     NEUTRAL_QUICK_STEP,
     NEUTRAL_GUARD_WALL,
     NEUTRAL_FIRST_AID,
@@ -157,9 +156,7 @@ enum class CardEffectKind {
     NEUTRAL_RIFT_BLADE,
     NEUTRAL_TIME_REWIND,
     NEUTRAL_AEGIS_DOME,
-    NEUTRAL_OVERLOAD_BURST,
-    // Breakdown
-    TRAUMA_CLEAR
+    NEUTRAL_OVERLOAD_BURST
 }
 
 data class CardTemplate(
@@ -192,12 +189,13 @@ data class HeroTemplate(
     val egoDesc: String,
     val signatureCards: List<String>,
     val starterDeck: List<String>,
-    val unlockHint: String? = null
+    val isStarter: Boolean = false,
+    val shardCost: Int = 0
 )
 
 @Serializable
 data class HeroStats(
-    val hp: Int,
+    val maxHp: Int,
     val atk: Int,
     val spd: Int,
     val blk: Int
@@ -211,6 +209,7 @@ data class HeroState(
     val baseHp: Int,
     val baseAtk: Int,
     val baseSpd: Int,
+    val hp: Int,
     val egoCost: Int,
     val egoName: String,
     val egoDesc: String,
@@ -225,6 +224,8 @@ data class HeroState(
     val av: Double = 100.0,
     val nextTurnBoost: Double = 0.0
 ) {
+    val isAlive: Boolean get() = hp > 0
+
     fun gearFor(slot: GearSlot): GearItem = when (slot) {
         GearSlot.WEAPON -> weapon
         GearSlot.ARMOR -> armor
@@ -242,7 +243,7 @@ data class HeroState(
 enum class EnemyIntentType {
     ATTACK,
     ATTACK_BLOCK,
-    STRESS_ATTACK,
+    AOE_ATTACK,
     HEAL_ALLIES
 }
 
@@ -252,7 +253,6 @@ data class EnemyIntent(
     val damage: Int,
     val block: Int = 0,
     val heal: Int = 0,
-    val stress: Int = 16,
     val label: String
 )
 
@@ -357,7 +357,9 @@ data class ShopState(
 data class MetaStats(
     val totalBreaks: Int = 0,
     val totalGearActions: Int = 0,
+    val totalElitesKilled: Int = 0,
     val act1Cleared: Boolean = false,
+    val act2Cleared: Boolean = false,
     val gameCleared: Boolean = false
 )
 
@@ -366,16 +368,17 @@ data class MetaTalents(
     val vitality: Int = 0,
     val might: Int = 0,
     val speed: Int = 0,
-    val resolve: Int = 0,
+    val fortress: Int = 0,
     val greed: Int = 0
 )
 
 @Serializable
 data class MetaProgress(
-    val shards: Int = 50,
+    val shards: Int = 40,
     val maxAscension: Int = 1,
     val wins: Int = 0,
     val bestFloor: Int = 0,
+    val purchasedHeroIds: List<String> = emptyList(),
     val stats: MetaStats = MetaStats(),
     val talents: MetaTalents = MetaTalents()
 )
@@ -389,9 +392,6 @@ data class RunSaveData(
     val elitesKilled: Int,
     val maxAp: Int,
     val cardsPerTurn: Int,
-    val teamHp: Int,
-    val bonusMaxHp: Int,
-    val teamStress: Int,
     val party: List<HeroState>,
     val bag: List<GearItem>,
     val potions: List<PotionItem?>,
@@ -419,7 +419,8 @@ enum class Overlay {
     EPIPHANY,
     LOOT_GEAR,
     ASSIGN_NEUTRAL,
-    PARTY_GEAR_DECK
+    PARTY_GEAR_DECK,
+    HERO_UNLOCK
 }
 
 enum class HapticEvent {
@@ -443,6 +444,7 @@ data class GameUiState(
     val savedRunFloor: Int = 1,
     val selectedPartyIds: List<String> = listOf("ironclad", "venom", "pyro"),
     val selectedAscension: Int = 1,
+    val inspectLockedHeroId: String? = null,
     // Active Run
     val ascension: Int = 1,
     val floor: Int = 1,
@@ -453,16 +455,19 @@ data class GameUiState(
     val isPlayerTurn: Boolean = true,
     val activeHeroIdx: Int = 0,
     val actingEnemyIdx: Int = -1,
+    val enemyTelegraphTargetIdx: Int = -1,
+    val enemyTelegraphText: String? = null,
+    val lastHitHeroIndices: Set<Int> = emptySet(),
+    val lastHitHeroBadge: String? = null,
+    val lastHitWasBlocked: Boolean = false,
+    val lastHitEnemyIndices: Set<Int> = emptySet(),
+    val lastHitEnemyBadge: String? = null,
     val ap: Int = 2,
     val maxAp: Int = 2,
     val cardsPerTurn: Int = 4,
     val ep: Int = 1,
     val maxEp: Int = 6,
-    val teamHp: Int = 86,
-    val teamMaxHp: Int = 86,
-    val bonusMaxHp: Int = 0,
     val teamShield: Int = 0,
-    val teamStress: Int = 0,
     val teamTempStr: Int = 0,
     val teamThorns: Int = 0,
     val doubleCast: Int = 0,
@@ -492,7 +497,7 @@ data class GameUiState(
     val pendingEpiphanyHeroIdx: Int = 0,
     val pendingEpiphanyCard: CardInstance? = null,
     val epiphanyOptions: List<EpiphanyOption> = emptyList(),
-    val cardPickerMode: String = "upgrade", // "upgrade" or "remove"
+    val cardPickerMode: String = "upgrade",
     val cardPickerReturnToShop: Boolean = false,
     val endWon: Boolean = false,
     val endShardsEarned: Int = 0,

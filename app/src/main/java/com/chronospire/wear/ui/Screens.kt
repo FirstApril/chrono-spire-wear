@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,15 +41,16 @@ private fun CircularModalFrame(
             .fillMaxSize()
             .background(Color.Black)
             .verticalScroll(scroll)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 26.dp, vertical = 26.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(title, color = titleColor, fontSize = 12.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Text(title, color = titleColor, fontSize = 11.5.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
         if (!subtitle.isNullOrBlank()) {
-            Text(subtitle, color = Color(0xFFD4D4D8), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(subtitle, color = Color(0xFFD4D4D8), fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
         content()
+        Spacer(modifier = Modifier.height(10.dp))
     }
 }
 
@@ -84,14 +84,14 @@ private fun ActionRowButton(
         ) {
             leading?.invoke()
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, color = Color(0xFFD4D4D8), fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, color = Color(0xFFD4D4D8), fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         if (!trailing.isNullOrBlank()) {
-            Text(trailing, color = Color(0xFFFCD34D), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+            Text(trailing, color = Color(0xFFFCD34D), fontSize = 9.sp, fontWeight = FontWeight.Black)
         }
     }
 }
@@ -111,22 +111,23 @@ private fun PillButton(
             .clip(CircleShape)
             .background(bgColor)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = textColor, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Text(text, color = textColor, fontSize = 9.5.sp, fontWeight = FontWeight.Black, maxLines = 1)
     }
 }
 
 // ==============================================
-// SCREEN 0: HOME — 10-HERO ROSTER & UNLOCKS
+// SCREEN 0: HOME — 3 STARTER HEROES + 7 UNLOCKABLE / BUYABLE WITH 💎
 // ==============================================
 @Composable
 fun HomePartyScreen(state: GameUiState, vm: GameViewModel) {
+    val unlockedCount = HeroDatabase.ALL.count { HeroDatabase.isUnlocked(it, state.meta) }
     CircularModalFrame(
-        title = "⏳ จัดทีม 3/10 ฮีโร่",
+        title = "⏳ จัดทีม ($unlockedCount/10 ฮีโร่)",
         titleColor = Color(0xFFFB923C),
-        subtitle = "💎 ${state.meta.shards} • 🔥 Lv.${state.selectedAscension}/${state.meta.maxAscension}"
+        subtitle = "💎 ${state.meta.shards} • แตะตัวที่ล็อกเพื่อดูเงื่อนไข/ซื้อ"
     ) {
         HeroDatabase.ALL.chunked(2).forEach { pair ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -137,22 +138,23 @@ fun HomePartyScreen(state: GameUiState, vm: GameViewModel) {
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (picked) Color(0xFF431407) else Color(0xFF18181B))
+                            .background(if (picked) Color(0xFF431407) else if (!unlocked) Color(0xFF09090B) else Color(0xFF18181B))
                             .border(
                                 width = if (picked) 1.5.dp else 1.dp,
-                                color = if (picked) Color(0xFFFB923C) else Color(0xFF3F3F46),
+                                color = if (picked) Color(0xFFFB923C) else if (!unlocked) Color(0xFF581C87) else Color(0xFF3F3F46),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { vm.toggleHeroSelection(hero.id) }
                             .padding(vertical = 5.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        HeroAvatar(hero.id, size = 26.dp, locked = !unlocked)
-                        Text(hero.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        HeroAvatar(hero.id, size = 24.dp, locked = !unlocked)
+                        Text(hero.name, color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = if (unlocked) "${hero.elem.icon} 💨${hero.spd}" else "🔒${HeroDatabase.unlockProgressText(hero, state.meta)}",
-                            color = if (unlocked) Color(0xFF67E8F9) else Color(0xFFA1A1AA),
+                            text = if (unlocked) "${hero.elem.icon} 💨${hero.spd}" else "🔒 💎${hero.shardCost}",
+                            color = if (unlocked) Color(0xFF67E8F9) else Color(0xFFC4B5FD),
                             fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -164,14 +166,14 @@ fun HomePartyScreen(state: GameUiState, vm: GameViewModel) {
         if (state.meta.maxAscension > 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PillButton("−", onClick = { vm.changeAscension(-1) })
-                Text("🔥 Lv.${state.selectedAscension}", color = Color(0xFFFDA4AF), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Text("🔥 Lv.${state.selectedAscension}", color = Color(0xFFFDA4AF), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                 PillButton("+", onClick = { vm.changeAscension(1) })
             }
         }
 
         if (state.hasSavedRun) {
             PillButton(
-                text = "▶️ เล่นต่อจากชั้น ${state.savedRunFloor}",
+                text = "▶️ ต่อจากชั้น ${state.savedRunFloor}",
                 bgColor = Color(0xFF065F46),
                 textColor = Color(0xFFA7F3D0),
                 modifier = Modifier.fillMaxWidth(),
@@ -231,10 +233,11 @@ fun TalentsScreen(state: GameUiState, vm: GameViewModel) {
 @Composable
 fun PathChoiceScreen(state: GameUiState, vm: GameViewModel) {
     val act = vm.engine.getAct()
+    val partySummary = state.party.joinToString(" ") { h -> "${if (h.isAlive) "❤️${h.hp}" else "💀0"}" }
     CircularModalFrame(
         title = if (state.endless) "🗺️ Endless ชั้น ${state.floor}" else "🗺️ Act $act • ชั้น ${state.floor}/15",
         titleColor = Color(0xFFFB923C),
-        subtitle = "❤️${state.teamHp}/${state.teamMaxHp} • 💜${state.teamStress}% • 🪙${state.gold}"
+        subtitle = "$partySummary • 🪙${state.gold}"
     ) {
         state.pathOptions.forEach { opt ->
             ActionRowButton(
@@ -265,8 +268,8 @@ fun RewardScreen(state: GameUiState, engine: GameEngine, vm: GameViewModel) {
                 bgColor = if (card.neutral) Color(0xFF083344) else Color(0xFF18181B),
                 borderColor = if (card.neutral) Color(0xFF22D3EE) else Color(0xFFFB923C),
                 leading = {
-                    if (ownerHero != null) HeroAvatar(ownerHero.id, size = 20.dp)
-                    else Text("🌐", fontSize = 14.sp)
+                    if (ownerHero != null) HeroAvatar(ownerHero.id, size = 18.dp)
+                    else Text("🌐", fontSize = 13.sp)
                 },
                 onClick = { vm.pickRewardCard(idx) }
             )
@@ -280,7 +283,7 @@ fun RewardScreen(state: GameUiState, engine: GameEngine, vm: GameViewModel) {
 // ==============================================
 @Composable
 fun BossRelicScreen(state: GameUiState, vm: GameViewModel) {
-    CircularModalFrame(title = "👑 ผ่าน Act ${state.bossRelicAct}!", titleColor = Color(0xFFFDE047), subtitle = "❤️ ฟื้นเลือด 50% & ล้าง Stress ทั้งทีม!") {
+    CircularModalFrame(title = "👑 ผ่าน Act ${state.bossRelicAct}!", titleColor = Color(0xFFFDE047), subtitle = "❤️ ฟื้นเลือด & ชุบเพื่อนทั้งทีม 55%!") {
         state.bossRelicChoices.forEach { relic ->
             ActionRowButton(
                 title = "${relic.icon} ${relic.name}",
@@ -300,7 +303,7 @@ fun BossRelicScreen(state: GameUiState, vm: GameViewModel) {
 fun EventScreen(state: GameUiState, vm: GameViewModel) {
     val (title, desc, c0, c1) = when (state.activeEventId) {
         0 -> listOf("🎁 คลังอาวุธโบราณ", "เลือกเปิดหีบอุปกรณ์ระดับ Epic หรือขนทองกลับ!", "🎁 สุ่มอุปกรณ์ Epic (เปลี่ยน/ขายทันที)", "🪙 กวาดเหรียญทอง +45 🪙")
-        1 -> listOf("⛲ น้ำพุแห่งสติ", "ล้าง Stress 0% + ฟื้นเลือด หรือรับการ์ดทั่วไป Rare!", "💜 ล้าง Stress 0% & ❤️+26", "🌐 รับการ์ดทั่วไป Rare ฟรี 1 ใบ!")
+        1 -> listOf("⛲ น้ำพุแห่งชีวิต", "ฟื้นเลือดทั้งทีม 60% หรือรับการ์ดทั่วไป Rare!", "❤️ ฟื้นเลือดทั้งทีม +60% & ชุบเพื่อน!", "🌐 รับการ์ดทั่วไป Rare ฟรี 1 ใบ!")
         else -> listOf("🧪 นักปรุงยาพเนจร", "เติมยาฟรี 2 ช่อง หรือฝึกซ้อมรับ +50 XP ทั้งทีม!", "🧪 เติมยาฟรี 2 ช่อง", "⭐ ฝึกหนัก +50 XP ทั้งทีม!")
     }
     CircularModalFrame(title = title, titleColor = Color(0xFFD8B4FE), subtitle = desc) {
@@ -314,15 +317,11 @@ fun EventScreen(state: GameUiState, vm: GameViewModel) {
 // ==============================================
 @Composable
 fun CampfireScreen(state: GameUiState, vm: GameViewModel) {
-    val healAmt = (state.teamMaxHp * 0.45f).toInt()
-    CircularModalFrame(
-        title = "🔥 แคมป์ไฟ (ชั้น ${state.floor})",
-        titleColor = Color(0xFFFB923C),
-        subtitle = "❤️${state.teamHp}/${state.teamMaxHp} • 💜${state.teamStress}%"
-    ) {
+    val hpText = state.party.joinToString(" ") { h -> "${h.name}:${h.hp}" }
+    CircularModalFrame(title = "🔥 แคมป์ไฟ (ชั้น ${state.floor})", titleColor = Color(0xFFFB923C), subtitle = hpText) {
         ActionRowButton(
-            title = "⛺ พักฟื้น & คลายเครียด",
-            subtitle = "❤️+$healAmt & 💜-50%",
+            title = "⛺ พักฟื้นทั้งทีม (+50% HP)",
+            subtitle = "ฟื้นเลือดและชุบเพื่อนที่หมดสติ!",
             bgColor = Color(0xFF064E3B),
             borderColor = Color(0xFF34D399),
             onClick = { vm.campfireRest() }
@@ -407,7 +406,7 @@ fun ShopScreen(state: GameUiState, vm: GameViewModel) {
 }
 
 // ==============================================
-// SCREEN 6: CARD PICKER (UPGRADE / REMOVE)
+// SCREEN 6: CARD PICKER
 // ==============================================
 @Composable
 fun CardPickerScreen(state: GameUiState, vm: GameViewModel) {
@@ -439,7 +438,7 @@ fun CardPickerScreen(state: GameUiState, vm: GameViewModel) {
 @Composable
 fun EndRunScreen(state: GameUiState, vm: GameViewModel) {
     CircularModalFrame(
-        title = if (state.endWon) "🏆 พิชิตทั้ง 3 Act สำเร็จ!" else "💀 ทีมพ่ายแพ้",
+        title = if (state.endWon) "🏆 พิชิตทั้ง 3 Act!" else "💀 ทีมพ่ายแพ้",
         titleColor = if (state.endWon) Color(0xFFFDE047) else Color(0xFFFB7185),
         subtitle = "ถึงชั้น ${state.floor} • รับ +${state.endShardsEarned} 💎 (รวม ${state.meta.shards})"
     ) {
@@ -452,19 +451,54 @@ fun EndRunScreen(state: GameUiState, vm: GameViewModel) {
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            PillButton("💎 อัปถาวร", bgColor = Color(0xFF4C1D95), modifier = Modifier.weight(1f), onClick = { vm.openTalents() })
-            PillButton("🔄 จัดทีมใหม่", bgColor = Color(0xFFF97316), textColor = Color.Black, modifier = Modifier.weight(1f), onClick = { vm.openHome() })
+            PillButton("💎 อัป/ซื้อตัว", bgColor = Color(0xFF4C1D95), modifier = Modifier.weight(1f), onClick = { vm.openHome() })
+            PillButton("🔄 ลุยอีกรอบ", bgColor = Color(0xFFF97316), textColor = Color.Black, modifier = Modifier.weight(1f), onClick = { vm.launchRun() })
         }
     }
 }
 
 // ==============================================
-// OVERLAYS: POTIONS, EGO, EPIPHANY, EQUIP/SELL GEAR, ASSIGN NEUTRAL, HERO DECK/GEAR
+// OVERLAYS (INCLUDING LOCKED HERO UNLOCK/BUY WITH 💎!)
 // ==============================================
 @Composable
 fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel) {
     when (state.overlay) {
         Overlay.NONE -> Unit
+
+        Overlay.HERO_UNLOCK -> {
+            val hero = state.inspectLockedHeroId?.let { HeroDatabase.BY_ID[it] } ?: return
+            val canAfford = state.meta.shards >= hero.shardCost
+            CircularModalFrame(
+                title = "🔒 ${hero.name} (${hero.elem.icon})",
+                titleColor = Color(0xFFC4B5FD),
+                subtitle = "❤️${hero.hp}  ⚔️${hero.atk}  💨${hero.spd} • มี 💎${state.meta.shards}"
+            ) {
+                HeroAvatar(hero.id, size = 34.dp)
+                Text(
+                    text = "${hero.passiveName}: ${hero.passiveDesc}",
+                    color = Color(0xFFE4E4E7),
+                    fontSize = 8.5.sp,
+                    textAlign = TextAlign.Center
+                )
+                ActionRowButton(
+                    title = "🎯 ปลดล็อกฟรีตามเงื่อนไข",
+                    subtitle = HeroDatabase.unlockConditionText(hero, state.meta),
+                    bgColor = Color(0xFF18181B),
+                    borderColor = Color(0xFF52525B),
+                    onClick = {}
+                )
+                ActionRowButton(
+                    title = "💎 ซื้อปลดล็อกทันที!",
+                    subtitle = if (canAfford) "ใช้เพชรปลดล็อกเล่นได้เลย!" else "เพชรยังไม่พอ (ขาด ${hero.shardCost - state.meta.shards}💎)",
+                    trailing = "💎${hero.shardCost}",
+                    bgColor = if (canAfford) Color(0xFF4C1D95) else Color(0xFF18181B),
+                    borderColor = if (canAfford) Color(0xFFC084FC) else Color(0xFF3F3F46),
+                    enabled = canAfford,
+                    onClick = { vm.buyLockedHero(hero.id) }
+                )
+                PillButton("ปิด", onClick = { vm.closeOverlay() })
+            }
+        }
 
         Overlay.POTIONS -> CircularModalFrame("🧪 ยาพกติดตัว (ใช้ฟรี)", Color(0xFFD8B4FE)) {
             state.potions.forEachIndexed { idx, p ->
@@ -484,15 +518,15 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
 
         Overlay.EGO -> CircularModalFrame("🌟 ท่าไม้ตายทีม (Ego)", Color(0xFFFDE047), "มี 🌟 EP: ${state.ep}/${state.maxEp}") {
             state.party.forEachIndexed { idx, h ->
-                val can = state.ep >= h.egoCost
+                val can = h.isAlive && state.ep >= h.egoCost
                 ActionRowButton(
-                    title = h.egoName,
+                    title = if (h.isAlive) h.egoName else "💀 ${h.name} (หมดสติ)",
                     subtitle = h.egoDesc,
                     trailing = "🌟${h.egoCost}",
                     bgColor = if (can) Color(0xFF451A03) else Color(0xFF18181B),
                     borderColor = if (can) Color(0xFFFBBF24) else Color(0xFF3F3F46),
                     enabled = can,
-                    leading = { HeroAvatar(h.id, size = 20.dp) },
+                    leading = { HeroAvatar(h.id, size = 18.dp, locked = !h.isAlive) },
                     onClick = { vm.castEgoSkill(idx) }
                 )
             }
@@ -530,7 +564,7 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                         trailing = "เปลี่ยน",
                         bgColor = Color(0xFF18181B),
                         borderColor = Color(0xFFFB923C),
-                        leading = { HeroAvatar(h.id, size = 20.dp) },
+                        leading = { HeroAvatar(h.id, size = 18.dp) },
                         onClick = { vm.equipPendingLootToHero(idx) }
                     )
                 }
@@ -557,7 +591,7 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                         trailing = "เลือก",
                         bgColor = Color(0xFF083344),
                         borderColor = Color(0xFF22D3EE),
-                        leading = { HeroAvatar(h.id, size = 20.dp) },
+                        leading = { HeroAvatar(h.id, size = 18.dp) },
                         onClick = { vm.assignPendingNeutralCardToHero(idx) }
                     )
                 }
@@ -575,9 +609,8 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
             CircularModalFrame(
                 title = "⚒️ อุปกรณ์ & เด็ค (🪙${state.gold})",
                 titleColor = Color(0xFFFCD34D),
-                subtitle = "${hero.name} Lv.${hero.level} • ⚔️+${st.atk} 💨${st.spd} 🛡️+${st.blk}"
+                subtitle = "${hero.name} Lv.${hero.level} • ❤️${hero.hp}/${st.maxHp} ⚔️+${st.atk} 💨${st.spd}"
             ) {
-                // 3 Hero Tabs
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.party.forEachIndexed { i, h ->
                         Box(
@@ -590,12 +623,11 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                                 .padding(vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            HeroAvatar(h.id, size = 20.dp)
+                            HeroAvatar(h.id, size = 18.dp, locked = !h.isAlive)
                         }
                     }
                 }
 
-                // Gear / Deck Mode Switch
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     PillButton("⚔️ อุปกรณ์", bgColor = if (!showDeck) Color(0xFFF59E0B) else Color(0xFF27272A), textColor = if (!showDeck) Color.Black else Color.White, modifier = Modifier.weight(1f)) { showDeck = false; swapSlot = null }
                     PillButton("🃏 เด็ค (${hero.deck.size})", bgColor = if (showDeck) Color(0xFF22D3EE) else Color(0xFF27272A), textColor = if (showDeck) Color.Black else Color.White, modifier = Modifier.weight(1f)) { showDeck = true; swapSlot = null }
@@ -615,10 +647,10 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                 } else if (swapSlot != null) {
                     val slot = swapSlot!!
                     val curGear = hero.gearFor(slot)
-                    Text("เปลี่ยน/ขาย ${slot.label} ในคลัง", color = Color(0xFFFCD34D), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("เปลี่ยน/ขาย ${slot.label} ในคลัง", color = Color(0xFFFCD34D), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                     val matching = state.bag.mapIndexedNotNull { bIdx, g -> if (g.slot == slot) bIdx to g else null }
                     if (matching.isEmpty()) {
-                        Text("ไม่มีของช่องนี้ในคลัง", color = Color(0xFFA1A1AA), fontSize = 9.sp)
+                        Text("ไม่มีของช่องนี้ในคลัง", color = Color(0xFFA1A1AA), fontSize = 8.5.sp)
                     } else {
                         matching.forEach { (bIdx, g) ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -638,7 +670,6 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                     }
                     PillButton("◀ กลับ", onClick = { swapSlot = null })
                 } else {
-                    // Clean 3-Slot Equipped View (Swap from Bag — NO Enhance!)
                     GearSlot.entries.forEach { slot ->
                         val g = hero.gearFor(slot)
                         val bagCount = state.bag.count { it.slot == slot }
@@ -653,7 +684,7 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
                         )
                     }
                     if (state.bag.isNotEmpty()) {
-                        Text("🎒 คลัง (${state.bag.size} ชิ้น) — แตะขายด่วน", color = Color(0xFFA1A1AA), fontSize = 8.5.sp)
+                        Text("🎒 คลัง (${state.bag.size} ชิ้น) — แตะขายด่วน", color = Color(0xFFA1A1AA), fontSize = 8.sp)
                         state.bag.forEachIndexed { bIdx, item ->
                             ActionRowButton(
                                 title = item.name,

@@ -33,13 +33,13 @@ jobs:
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Rename APK for Release
-        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v1.0.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v1.1.0.apk
 
       - name: Upload Wear OS Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChronoSpireWear-debug-apk
-          path: ChronoSpireWear-v1.0.0.apk
+          name: ChronoSpireWear-v1.1.0-apk
+          path: ChronoSpireWear-v1.1.0.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Release Assets
@@ -47,15 +47,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 ChronoSpireWear-v1.0.0.apk --clobber
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 ChronoSpireWear-v1.1.0.apk --clobber
           else
-            gh release create v1.0.0 ChronoSpireWear-v1.0.0.apk \
+            gh release create v1.1.0 ChronoSpireWear-v1.1.0.apk \
               --target "${{ github.ref_name }}" \
               --latest \
-              --title "Chrono Spire Wear OS v1.0.0" \
-              --notes "Wear OS Card Rogue-lite (Speed Turn-Based ATB) สำหรับ Samsung Galaxy Watch Ultra (2025)
-          - 10 ฮีโร่ + 69 สกิล (50 สกิลเฉพาะตัว + 18 การ์ดทั่วไป + จิตแตก)
-          - อุปกรณ์ 18 ชิ้น (เปลี่ยนหรือขายเท่านั้น)
-          - กดดาวน์โหลดไฟล์ **ChronoSpireWear-v1.0.0.apk** ตรง **Assets** ด้านล่างแล้วติดตั้งลงนาฬิกาได้เลยครับ"
+              --title "Chrono Spire Wear OS v1.1.0" \
+              --notes "อัปเดตใหญ่จากฟีดแบ็กจอจริง Galaxy Watch Ultra (2025):
+          - แยกเลือดฮีโร่ทีละตัว + โชว์หลอดเลือด 3 ตัวชัดกลางจอ
+          - เอาแถบโค้งเขียว/ม่วง และระบบ Stress ออกทั้งหมด จอกว้างโล่งขึ้น
+          - แก้ขอบจอกลมบังด้านบน/ล่าง และปุ่มจบเทิร์นด้านขวา
+          - เพิ่มจังหวะหน่วง + กรอบแดงบอกชัดว่ามอนตัวไหนกำลังตีใคร และแยกสีตอนเราตี vs โดนตี
+          - ทุกอาชีพทำดาเมจได้จริง (อัปเกรดนักบวชแสงเป็นสายตี+ฮีล)
+          - เริ่มต้นมี 3 ฮีโร่ อีก 7 ตัวปลดล็อกตามเงื่อนไขหรือใช้เพชร 💎 ซื้อได้เลย!"
           fi

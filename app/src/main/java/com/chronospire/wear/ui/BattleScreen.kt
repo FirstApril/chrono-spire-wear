@@ -40,39 +40,34 @@ fun BattleScreen(
     onOpenGearDeck: () -> Unit
 ) {
     val activeHero = state.party.getOrNull(state.activeHeroIdx)
-    val hpRatio = if (state.teamMaxHp > 0) state.teamHp.toFloat() / state.teamMaxHp else 0f
-    val stressRatio = state.teamStress / 100f
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // Outer Curved HP (Left) & Stress (Right) Arcs
-        OuterWatchArcs(hpRatio = hpRatio, stressRatio = stressRatio)
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // ZONE 1: Compact Top HUD
+            // ROW 1: Top Safe Bar (Centered well inside top circular chord — zero clipping!)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (state.endless) "♾️${state.floor}" else "${state.floor}/15",
+                    text = if (state.endless) "♾️${state.floor}" else "F${state.floor}/15",
                     color = Color(0xFFFB923C),
-                    fontSize = 10.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Black
                 )
                 Text(
                     text = "🪙${state.gold}",
                     color = Color(0xFFFCD34D),
-                    fontSize = 10.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Black
                 )
                 val potCount = state.potions.count { it != null }
@@ -82,31 +77,31 @@ fun BattleScreen(
                         .background(Color(0xFF3B0764))
                         .border(1.dp, Color(0xFFC084FC).copy(alpha = if (potCount > 0) 0.9f else 0.3f), CircleShape)
                         .clickable(enabled = state.isPlayerTurn && potCount > 0, onClick = onOpenPotions)
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 ) {
-                    Text("🧪$potCount", color = Color(0xFFE9D5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("🧪$potCount", color = Color(0xFFE9D5FF), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(Color(0xFF18181B))
-                        .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.7f), CircleShape)
+                        .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.75f), CircleShape)
                         .clickable(onClick = onOpenGearDeck)
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 ) {
-                    Text("⚒️", fontSize = 9.sp)
+                    Text("⚒️", fontSize = 8.sp)
                 }
             }
 
-            // SPEED TURN ORDER TIMELINE STRIP
+            // ROW 2: Compact Speed Turn Order Timeline (Next 5 living actors)
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Color(0xFF09090B))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    .padding(horizontal = 5.dp, vertical = 1.5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.5.dp)
             ) {
                 state.turnQueue.take(5).forEachIndexed { idx, entry ->
                     val borderColor = when {
@@ -117,143 +112,256 @@ fun BattleScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(if (idx == 0) 20.dp else 16.dp)
+                            .size(if (idx == 0) 16.dp else 13.dp)
                             .clip(CircleShape)
                             .background(Color.Black)
-                            .border(if (idx == 0) 1.5.dp else 1.dp, borderColor, CircleShape),
+                            .border(if (idx == 0) 1.4.dp else 0.9.dp, borderColor, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (entry.isHero) HeroAvatar(entry.id, size = if (idx == 0) 18.dp else 14.dp)
-                        else EnemyAvatar(entry.id, size = if (idx == 0) 17.dp else 13.dp)
+                        if (entry.isHero) HeroAvatar(entry.id, size = if (idx == 0) 14.dp else 11.dp)
+                        else EnemyAvatar(entry.id, size = if (idx == 0) 13.dp else 10.dp)
                     }
                     if (idx < state.turnQueue.take(5).lastIndex) {
-                        Text("›", color = Color(0xFF71717A), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text("›", color = Color(0xFF71717A), fontSize = 8.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
 
-            // ZONE 2: Wide-Open Enemy Arena
+            // ROW 3: Enemy Arena (Clear Telegraph Glow when attacking + Gold Flash when hit!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 state.enemies.forEachIndexed { idx, enemy ->
                     if (enemy.hp <= 0) return@forEachIndexed
                     val isTarget = idx == state.targetEnemyIdx
                     val isActing = !state.isPlayerTurn && idx == state.actingEnemyIdx
+                    val wasHit = idx in state.lastHitEnemyIndices
                     val intent = enemy.currentIntent()
                     val diamonds = "◆".repeat(enemy.tenacity) + "◇".repeat((enemy.maxTenacity - enemy.tenacity).coerceAtLeast(0))
                     val weakIcons = enemy.weak.take(2).joinToString("") { it.icon }
 
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
-                                    isActing -> Color(0xFF7F1D1D).copy(alpha = 0.75f)
-                                    isTarget -> Color(0xFF4C0519).copy(alpha = 0.55f)
-                                    else -> Color(0xFF18181B).copy(alpha = 0.65f)
+                                    isActing -> Color(0xFF991B1B)
+                                    wasHit -> Color(0xFF78350F)
+                                    isTarget -> Color(0xFF3F0B19)
+                                    else -> Color(0xFF18181B)
                                 }
                             )
                             .border(
-                                width = if (isActing || isTarget) 1.5.dp else 0.75.dp,
+                                width = if (isActing || wasHit) 2.dp else if (isTarget) 1.3.dp else 0.8.dp,
                                 color = when {
                                     isActing -> Color(0xFFEF4444)
+                                    wasHit -> Color(0xFFFDE047)
                                     isTarget -> Color(0xFFF97316)
-                                    else -> Color.White.copy(alpha = 0.14f)
+                                    else -> Color.White.copy(alpha = 0.16f)
                                 },
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(10.dp)
                             )
                             .clickable { onSelectTarget(idx) }
-                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(horizontal = 4.dp, vertical = 2.5.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("💨${enemy.spd}", color = Color(0xFF67E8F9), fontSize = 8.sp, fontWeight = FontWeight.Black)
-                            Text(
-                                text = if (enemy.broken) "💥อ่อน" else intent.label,
-                                color = Color(0xFFFECDD3),
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1
-                            )
-                        }
-                        EnemyAvatar(enemy.templateId, size = 26.dp)
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = "${if (isTarget) "🎯" else ""}${enemy.name}",
-                                color = Color.White,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text("${enemy.hp}", color = Color(0xFFFDA4AF), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isActing) "⚔️ตี!" else "💨${enemy.spd}",
+                                    color = if (isActing) Color(0xFFFDE047) else Color(0xFF67E8F9),
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    text = if (enemy.broken) "💥อ่อน" else intent.label,
+                                    color = Color(0xFFFECDD3),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                EnemyAvatar(enemy.templateId, size = 20.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${if (isTarget) "🎯" else ""}${enemy.name}",
+                                            color = Color.White,
+                                            fontSize = 7.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text("${enemy.hp}", color = Color(0xFFFDA4AF), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(3.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF27272A))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth((enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f))
+                                                .background(Color(0xFFF43F5E))
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(diamonds, color = if (enemy.broken) Color(0xFFFDE047) else Color(0xFFFBBF24), fontSize = 7.5.sp, fontWeight = FontWeight.Black)
+                                val extra = buildString {
+                                    append(weakIcons)
+                                    if (enemy.poison > 0) append("☠️${enemy.poison}")
+                                    if (enemy.burn > 0) append("🔥${enemy.burn}")
+                                }
+                                Text(extra, color = Color(0xFFE4E4E7), fontSize = 7.5.sp, maxLines = 1)
+                            }
                         }
-                        // HP bar
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF27272A))
-                        ) {
+
+                        // Floating Hit Damage Badge right on the hit enemy!
+                        if (wasHit && !state.lastHitEnemyBadge.isNullOrBlank()) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth((enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f))
-                                    .background(Color(0xFFF43F5E))
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(diamonds, color = if (enemy.broken) Color(0xFFFDE047) else Color(0xFFFBBF24), fontSize = 8.sp, fontWeight = FontWeight.Black)
-                            val dotText = buildString {
-                                append(weakIcons)
-                                if (enemy.poison > 0) append("☠️${enemy.poison}")
-                                if (enemy.burn > 0) append("🔥${enemy.burn}")
+                                    .align(Alignment.Center)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.Black.copy(alpha = 0.85f))
+                                    .border(1.dp, Color(0xFFFDE047), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            ) {
+                                Text(state.lastHitEnemyBadge, color = Color(0xFFFDE047), fontSize = 9.sp, fontWeight = FontWeight.Black)
                             }
-                            Text(dotText, color = Color(0xFFE4E4E7), fontSize = 8.sp, maxLines = 1)
                         }
                     }
                 }
             }
 
-            // ZONE 3: Active Hero & Action Bar
+            // ROW 4A: 3-HERO INDIVIDUAL HP STRIP (Widest center of circular screen — always visible!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                state.party.forEachIndexed { idx, hero ->
+                    val stats = engine.heroStats(hero)
+                    val isActive = state.isPlayerTurn && idx == state.activeHeroIdx
+                    val isTargetedByEnemy = !state.isPlayerTurn && (state.enemyTelegraphTargetIdx == idx || (state.actingEnemyIdx >= 0 && state.enemies.getOrNull(state.actingEnemyIdx)?.currentIntent()?.type == EnemyIntentType.AOE_ATTACK && hero.isAlive))
+                    val wasHit = idx in state.lastHitHeroIndices
+                    val hpRatio = if (stats.maxHp > 0) hero.hp.toFloat() / stats.maxHp else 0f
+
+                    val bgColor = when {
+                        !hero.isAlive -> Color(0xFF18181B)
+                        wasHit && state.lastHitWasBlocked -> Color(0xFF0C4A6E)
+                        wasHit -> Color(0xFF7F1D1D)
+                        isTargetedByEnemy -> Color(0xFF450A0A)
+                        isActive -> Color(0xFF431407)
+                        else -> Color(0xFF18181B)
+                    }
+                    val borderColor = when {
+                        !hero.isAlive -> Color(0xFF3F3F46)
+                        wasHit && state.lastHitWasBlocked -> Color(0xFF38BDF8)
+                        wasHit || isTargetedByEnemy -> Color(0xFFEF4444)
+                        isActive -> Color(0xFFF97316)
+                        else -> Color.White.copy(alpha = 0.14f)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (hero.isAlive) 1f else 0.45f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(bgColor)
+                            .border(if (isActive || wasHit || isTargetedByEnemy) 1.5.dp else 0.75.dp, borderColor, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 3.dp, vertical = 2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            HeroAvatar(hero.id, size = 16.dp, locked = !hero.isAlive)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (!hero.isAlive) "💀0" else "${hero.hp}/${stats.maxHp}",
+                                    color = if (!hero.isAlive) Color(0xFFA1A1AA) else if (hpRatio < 0.35f) Color(0xFFFCA5A5) else Color.White,
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(3.5.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF27272A))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(hpRatio.coerceIn(0f, 1f))
+                                            .background(if (hpRatio > 0.45f) Color(0xFF22C55E) else if (hpRatio > 0.25f) Color(0xFFF59E0B) else Color(0xFFEF4444))
+                                    )
+                                }
+                            }
+                        }
+
+                        // Hit/Block Badge right on the hero who got attacked!
+                        if (wasHit && !state.lastHitHeroBadge.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.Black.copy(alpha = 0.88f))
+                                    .padding(horizontal = 3.dp, vertical = 0.5.dp)
+                            ) {
+                                Text(
+                                    text = state.lastHitHeroBadge,
+                                    color = if (state.lastHitWasBlocked) Color(0xFF38BDF8) else Color(0xFFF87171),
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ROW 4B: Compact Action Bar (AP + Shield + Ego + จบเทิร์น — ALWAYS fits 100% inside circle!)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (activeHero != null) {
-                        HeroAvatar(
-                            heroId = activeHero.id,
-                            size = 24.dp,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .border(1.5.dp, Color(0xFFF97316), CircleShape)
-                        )
-                    }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
@@ -261,24 +369,16 @@ fun BattleScreen(
                             .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text("⚡${state.ap}/${state.maxAp}", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text("⚡${state.ap}/${state.maxAp}", color = Color.Black, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                     }
-                    Column {
-                        Text(
-                            text = if (state.isPlayerTurn) activeHero?.name ?: "" else "⚔️ มอนตี!",
-                            color = Color(0xFFFCD34D),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "❤️${state.teamHp} 🛡️${state.teamShield}",
-                            color = Color(0xFFBAE6FD),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xFF082F49))
+                            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), CircleShape)
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    ) {
+                        Text("🛡️${state.teamShield}", color = Color(0xFFBAE6FD), fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
 
@@ -290,7 +390,7 @@ fun BattleScreen(
                             .background(if (canEgo) Color(0xFFFACC15) else Color(0xFF18181B))
                             .border(1.dp, if (canEgo) Color.White else Color(0xFF52525B), CircleShape)
                             .clickable(enabled = state.isPlayerTurn, onClick = onOpenEgo)
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.5.dp)
                     ) {
                         Text(
                             "🌟${state.ep}",
@@ -305,40 +405,50 @@ fun BattleScreen(
                             .background(Brush.horizontalGradient(listOf(Color(0xFFF97316), Color(0xFFFBBF24))))
                             .alpha(if (state.isPlayerTurn) 1f else 0.4f)
                             .clickable(enabled = state.isPlayerTurn, onClick = onEndTurn)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
                     ) {
-                        Text("จบเทิร์น", color = Color.Black, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                        Text("จบเทิร์น", color = Color.Black, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
 
-            // ZONE 4: 1-Card Center-Focus Swipe Carousel (Tap or Swipe Up to Cast!)
+            // ROW 5: 1-Card Swipe Carousel OR Clear Enemy Attack Banner
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(74.dp),
+                    .height(60.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (!state.isPlayerTurn) {
+                    val isBlocked = state.lastHitWasBlocked && state.lastHitHeroIndices.isNotEmpty()
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF4C0519))
-                            .border(1.dp, Color(0xFFFB7185), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 24.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isBlocked) Color(0xFF0C4A6E) else Color(0xFF7F1D1D))
+                            .border(1.5.dp, if (isBlocked) Color(0xFF38BDF8) else Color(0xFFEF4444), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("⚔️ เทิร์นศัตรู...", color = Color(0xFFFECDD3), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            text = state.enemyTelegraphText ?: "⚔️ เทิร์นศัตรู...",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
                     }
                 } else if (state.hand.isEmpty()) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFF431407))
-                            .border(1.dp, Color(0xFFFB923C), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFFFB923C), RoundedCornerShape(12.dp))
                             .clickable(onClick = onEndTurn)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
-                        Text("✨ หมดมือ • แตะจบเทิร์น", color = Color(0xFFFED7AA), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text("✨ หมดมือ • แตะจบเทิร์น", color = Color(0xFFFED7AA), fontSize = 9.5.sp, fontWeight = FontWeight.Black)
                     }
                 } else {
                     val pagerState = rememberPagerState(pageCount = { state.hand.size })
@@ -350,15 +460,14 @@ fun BattleScreen(
 
                     HorizontalPager(
                         state = pagerState,
-                        contentPadding = PaddingValues(horizontal = 36.dp),
-                        pageSpacing = 8.dp,
+                        contentPadding = PaddingValues(horizontal = 32.dp),
+                        pageSpacing = 7.dp,
                         modifier = Modifier.fillMaxSize()
                     ) { page ->
                         val card = state.hand[page]
                         val tmpl = CardDatabase.BY_ID[card.id]
                         val affordable = card.cost <= state.ap
                         val cardColors = when {
-                            card.type == CardType.TRAUMA -> listOf(Color(0xFF701A75), Color(0xFF1E0528))
                             card.rarity == CardRarity.RARE -> listOf(Color(0xFF92400E), Color(0xFF1C1917))
                             card.neutral -> listOf(Color(0xFF115E59), Color(0xFF082F49))
                             card.type == CardType.ATTACK -> listOf(Color(0xFF881337), Color(0xFF18181B))
@@ -377,20 +486,18 @@ fun BattleScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .alpha(if (affordable) 1f else 0.48f)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(Brush.verticalGradient(cardColors))
-                                .border(if (card.epiphanyLit) 2.dp else 1.5.dp, borderColor, RoundedCornerShape(14.dp))
+                                .border(if (card.epiphanyLit) 2.dp else 1.5.dp, borderColor, RoundedCornerShape(12.dp))
                                 .pointerInput(card.uid) {
                                     detectVerticalDragGestures(
                                         onDragStart = { dragAccum = 0f },
                                         onVerticalDrag = { _, dragAmount -> dragAccum += dragAmount },
-                                        onDragEnd = {
-                                            if (dragAccum < -28f) onPlayCard(page)
-                                        }
+                                        onDragEnd = { if (dragAccum < -24f) onPlayCard(page) }
                                     )
                                 }
                                 .clickable { onPlayCard(page) }
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                .padding(horizontal = 7.dp, vertical = 3.5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -401,21 +508,21 @@ fun BattleScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(5.dp))
                                         .background(Color(0xFF67E8F9))
-                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                        .padding(horizontal = 3.5.dp, vertical = 0.5.dp)
                                 ) {
-                                    Text("⚡${card.cost}", color = Color.Black, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                                    Text("⚡${card.cost}", color = Color.Black, fontSize = 8.5.sp, fontWeight = FontWeight.Black)
                                 }
                                 if (card.epiphanyLit) {
-                                    Text("💡ตื่นรู้!", color = Color(0xFFFDE047), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+                                    Text("💡ตื่นรู้", color = Color(0xFFFDE047), fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 } else if (card.neutral) {
-                                    Text("🌐ทั่วไป", color = Color(0xFF67E8F9), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                    Text("🌐ทั่วไป", color = Color(0xFF67E8F9), fontSize = 7.5.sp, fontWeight = FontWeight.Black)
                                 }
                                 Text(
                                     text = card.name,
                                     color = if (card.evolved || card.rarity == CardRarity.RARE) Color(0xFFFDE047) else Color.White,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 8.5.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -425,7 +532,7 @@ fun BattleScreen(
                             Text(
                                 text = engine.cardHeroLabel(card),
                                 color = Color(0xFFFCD34D),
-                                fontSize = 13.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
                                 maxLines = 1
                             )
@@ -433,7 +540,7 @@ fun BattleScreen(
                             Text(
                                 text = tmpl?.subText ?: "",
                                 color = Color(0xFFE4E4E7),
-                                fontSize = 8.sp,
+                                fontSize = 7.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
@@ -443,29 +550,15 @@ fun BattleScreen(
                 }
             }
 
-            // Bottom Compact Deck Info & Feedback
-            val feedback = state.lastFeedback
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (activeHero != null) {
-                    Text(
-                        text = "กอง ${activeHero.drawPile.size} • ทิ้ง ${activeHero.discardPile.size} • 💨${engine.heroStats(activeHero).spd}",
-                        color = Color(0xFFA1A1AA),
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                if (feedback != null) {
-                    Text(
-                        text = feedback.text,
-                        color = Color(feedback.colorHex),
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1
-                    )
-                }
+            // ROW 6: Ultra-Compact Bottom Safe Strip (Never clips on circular bezel!)
+            if (activeHero != null) {
+                Text(
+                    text = "${activeHero.name} • 🃏${activeHero.drawPile.size} • 💨${engine.heroStats(activeHero).spd}",
+                    color = Color(0xFFA1A1AA),
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
         }
     }

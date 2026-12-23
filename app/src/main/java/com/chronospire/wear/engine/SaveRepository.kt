@@ -33,7 +33,7 @@ class SaveRepository(context: Context) {
     }
 
     companion object {
-        private const val KEY_META = "meta_v1"
-        private const val KEY_RUN = "run_v1"
+        private const val KEY_META = "meta_v2"
+        private const val KEY_RUN = "run_v2"
     }
 }

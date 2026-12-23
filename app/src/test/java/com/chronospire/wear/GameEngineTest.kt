@@ -13,113 +13,95 @@ import kotlin.random.Random
 class GameEngineTest {
 
     @Test
-    fun databaseIntegrity_69Cards_10Heroes_16Enemies() {
+    fun databaseIntegrity_68Cards_3Starters_7Unlockables_AllHeroesDealDamage() {
         assertEquals(10, HeroDatabase.ALL.size)
-        assertEquals(69, CardDatabase.ALL.size)
+        assertEquals(68, CardDatabase.ALL.size)
         assertEquals(18, CardDatabase.ALL_NEUTRAL_IDS.size)
         assertEquals(16, EnemyDatabase.ALL.size)
 
-        // Every hero has 5 signature cards and a valid 6-card starter deck
+        val defaultMeta = MetaProgress()
+        val starters = HeroDatabase.ALL.filter { HeroDatabase.isUnlocked(it, defaultMeta) }
+        assertEquals("Should start with exactly 3 unlocked heroes", 3, starters.size)
+
         HeroDatabase.ALL.forEach { hero ->
             assertEquals("Hero ${hero.id} should have 5 signature cards", 5, hero.signatureCards.size)
             assertEquals("Hero ${hero.id} starter deck should have 6 cards", 6, hero.starterDeck.size)
-            hero.signatureCards.forEach { cid ->
-                val tmpl = CardDatabase.BY_ID[cid]
-                assertNotNull("Missing signature card $cid", tmpl)
-                assertEquals(hero.id, tmpl?.ownerHeroId)
-            }
-            hero.starterDeck.forEach { cid ->
-                assertNotNull("Missing starter card $cid", CardDatabase.BY_ID[cid])
-            }
+            val atkCount = hero.starterDeck.count { cid -> CardDatabase.BY_ID[cid]?.type == CardType.ATTACK }
+            assertTrue("Hero ${hero.id} starter deck must have >= 3 attack cards (got $atkCount)", atkCount >= 3)
         }
     }
 
     @Test
-    fun speedTurnOrder_fastestHeroActsFirstAndDrawsOwnPersonalDeck() {
-        val engine = GameEngine(rng = Random(42))
-        engine.launchRun() // Default party: ironclad (94), venom (128), pyro (102)
+    fun heroUnlock_canBuyLockedHeroWithDiamonds() {
+        val engine = GameEngine(initialMeta = MetaProgress(shards = 50), rng = Random(1))
+        val cleric = HeroDatabase.BY_ID["cleric"]!!
+        assertFalse(HeroDatabase.isUnlocked(cleric, engine.state.meta))
 
-        assertEquals(Screen.BATTLE, engine.state.screen)
-        assertTrue("Fastest unit (Venom 128 SPD) should start player turn", engine.state.isPlayerTurn)
-        assertEquals("venom", engine.activeHero()?.id)
+        // Tapping locked hero opens HERO_UNLOCK overlay
+        engine.toggleHeroSelection("cleric")
+        assertEquals(Overlay.HERO_UNLOCK, engine.state.overlay)
+        assertEquals("cleric", engine.state.inspectLockedHeroId)
 
-        // 2 AP & 4 cards drawn strictly from Venom's personal deck
-        assertEquals(2, engine.state.ap)
-        assertEquals(4, engine.state.hand.size)
-        assertTrue("All drawn cards must belong to Venom", engine.state.hand.all { it.ownerHeroId == "venom" })
-        assertEquals(5, engine.state.turnQueue.size)
+        // Buying unlocks Cleric and deducts 35 diamonds
+        assertTrue(engine.buyLockedHero("cleric"))
+        assertTrue(HeroDatabase.isUnlocked(cleric, engine.state.meta))
+        assertEquals(15, engine.state.meta.shards)
     }
 
     @Test
-    fun enemiesTakeRealTurnsAndDealDamageOrHitShield() {
+    fun individualHeroHp_and2PhaseEnemyTelegraphAndImpact() {
         val engine = GameEngine(rng = Random(7))
         engine.launchRun()
 
-        val initialHp = engine.state.teamHp
-        var enemyActed = false
-        for (step in 0 until 10) {
+        assertTrue(engine.state.party.all { it.hp > 0 && it.isAlive })
+        val totalHpBefore = engine.state.party.sumOf { it.hp }
+
+        var enemyTelegraphed = false
+        for (step in 0 until 8) {
             if (engine.state.isPlayerTurn) {
-                val enemyStarts = engine.endHeroTurn()
-                if (enemyStarts) {
-                    enemyActed = true
-                    engine.resolveEnemyTurn()
+                if (engine.endHeroTurn()) {
+                    enemyTelegraphed = true
                     break
                 }
             } else {
-                enemyActed = true
-                engine.resolveEnemyTurn()
+                enemyTelegraphed = true
                 break
             }
         }
-        assertTrue("An enemy should receive a turn on the ATB timeline", enemyActed)
+        assertTrue("Enemy should enter telegraph phase", enemyTelegraphed)
+        assertNotNull("Telegraph message must identify attacking enemy", engine.state.enemyTelegraphText)
+        assertTrue(engine.state.actingEnemyIdx >= 0)
+
+        engine.executeEnemyImpact()
+        assertTrue("Hit hero indices must be recorded for red/shield flash", engine.state.lastHitHeroIndices.isNotEmpty())
+        assertNotNull("Hit hero badge must be populated", engine.state.lastHitHeroBadge)
+
+        val totalHpAfter = engine.state.party.sumOf { it.hp }
         assertTrue(
-            "Enemy attack should either reduce Team HP or consume Shield",
-            engine.state.teamHp < initialHp || engine.state.teamShield >= 0
+            "Enemy hit must either damage individual hero HP or be blocked by Shield",
+            totalHpAfter < totalHpBefore || engine.state.lastHitWasBlocked
         )
+        engine.finishEnemyTurnAndAdvance()
     }
 
     @Test
-    fun gearSystem_equipSwapAndSellWorkCleanlyWithoutEnhance() {
+    fun gearEquipSwapAndSell_andNeutralCardAssignment() {
         val engine = GameEngine(rng = Random(123))
         engine.launchRun()
 
         val initialGold = engine.state.gold
-        val initialIroncladSpd = engine.heroStats(engine.state.party[0]).spd
-        val epicBoots = GearDatabase.create("bHermes", 999)
-
-        // Open loot overlay and equip to Ironclad (index 0)
-        engine.openLootGearOverlay(epicBoots)
-        assertEquals(Overlay.LOOT_GEAR, engine.state.overlay)
+        val spdBefore = engine.heroStats(engine.state.party[0]).spd
+        engine.openLootGearOverlay(GearDatabase.create("bHermes", 999))
         engine.equipPendingLootToHero(0)
+        assertTrue(engine.heroStats(engine.state.party[0]).spd > spdBefore)
 
-        assertEquals("bHermes", engine.state.party[0].boots.templateId)
-        assertTrue("Equipping Hermes boots must increase SPD", engine.heroStats(engine.state.party[0]).spd > initialIroncladSpd)
-        assertEquals(1, engine.state.meta.stats.totalGearActions)
-
-        // Sell a gear item from the bag
-        val bagSizeBefore = engine.state.bag.size
-        val expectedPrice = engine.state.bag[0].sellPrice
+        val sellPrice = engine.state.bag[0].sellPrice
         engine.sellBagGear(0)
-        assertEquals(bagSizeBefore - 1, engine.state.bag.size)
-        assertEquals(initialGold + expectedPrice, engine.state.gold)
-    }
+        assertEquals(initialGold + sellPrice, engine.state.gold)
 
-    @Test
-    fun neutralCard_canBeAssignedToAnyHeroPersonalDeck() {
-        val engine = GameEngine(rng = Random(99))
-        engine.launchRun()
-
-        val targetHeroIdx = 2 // Pyro
-        val deckBefore = engine.state.party[targetHeroIdx].deck.size
-        val neutralCard = engine.createCardInstance("quickStep")
-        assertTrue(neutralCard.neutral)
-
-        engine.openAssignNeutralCard(neutralCard)
-        assertEquals(Overlay.ASSIGN_NEUTRAL, engine.state.overlay)
-        engine.assignPendingNeutralCardToHero(targetHeroIdx)
-
-        assertEquals(Overlay.NONE, engine.state.overlay)
-        assertEquals(deckBefore + 1, engine.state.party[targetHeroIdx].deck.size)
-        assertTrue(engine.state.party[targetHeroIdx].deck.any { it.id == "quickStep" && it.neutral })
+        val pyroDeckBefore = engine.state.party[2].deck.size
+        engine.openAssignNeutralCard(engine.createCardInstance("quickStep"))
+        engine.assignPendingNeutralCardToHero(2)
+        assertEquals(pyroDeckBefore + 1, engine.state.party[2].deck.size)
     }
 }

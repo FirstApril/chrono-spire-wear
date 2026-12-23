@@ -12,8 +12,11 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * Pure-Kotlin Speed Turn-Based (ATB) + Per-Hero Personal Deck Game Engine.
- * Zero Android dependencies so all combat, shop, gear, and deck logic is unit-testable on JVM.
+ * Pure-Kotlin Speed Turn-Based (ATB) + Individual Hero HP + Per-Hero Personal Deck Engine (v1.1.0).
+ * - No Stress/Trauma clutter
+ * - Every Hero has individual HP (KO'd heroes skip turns; Victory/Campfire revives)
+ * - Start with 3 heroes; unlock 7 others via milestones OR buy with Diamonds (Shards)
+ * - 2-phase Enemy Turn (prepareEnemyTelegraph -> resolveEnemyTurn) for readable watch animation delays
  */
 class GameEngine(
     initialMeta: MetaProgress = MetaProgress(),
@@ -33,6 +36,7 @@ class GameEngine(
         meta = initialMeta,
         hasSavedRun = initialSavedRun != null,
         savedRunFloor = initialSavedRun?.floor ?: 1,
+        selectedPartyIds = listOf("ironclad", "venom", "pyro"),
         selectedAscension = 1
     )
 
@@ -51,26 +55,22 @@ class GameEngine(
     // ==============================================
     fun heroStats(h: HeroState): HeroStats {
         val atkBonus = if (hasRelic("bossMight")) 4 else 0
+        val relicHp = if (hasRelic("bossVital")) 12 else 0
         return HeroStats(
-            hp = h.baseHp + (h.level - 1) * 4 + h.weapon.hp + h.armor.hp + h.boots.hp,
+            maxHp = h.baseHp + (h.level - 1) * 4 + ui.meta.talents.vitality * 5 + relicHp + h.weapon.hp + h.armor.hp + h.boots.hp,
             atk = h.baseAtk + (h.level - 1) + ui.meta.talents.might + atkBonus + h.weapon.atk + h.armor.atk + h.boots.atk,
             spd = h.baseSpd + (h.level - 1) * 3 + ui.meta.talents.speed * 6 + h.weapon.spd + h.armor.spd + h.boots.spd,
             blk = h.weapon.blk + h.armor.blk + h.boots.blk
         )
     }
 
-    fun calcTeamMaxHp(party: List<HeroState> = ui.party, bonusMaxHp: Int = ui.bonusMaxHp): Int {
-        if (party.isEmpty()) return 86
-        return party.sumOf { heroStats(it).hp } + ui.meta.talents.vitality * 10 + bonusMaxHp
-    }
-
-    fun activeHero(): HeroState? = ui.party.getOrNull(ui.activeHeroIdx) ?: ui.party.firstOrNull()
+    fun activeHero(): HeroState? = ui.party.getOrNull(ui.activeHeroIdx) ?: ui.party.firstOrNull { it.isAlive }
 
     fun hasRelic(id: String): Boolean = ui.relics.any { it.id == id }
 
     fun calcCardDamage(card: CardInstance, extraBase: Int = 0): Int {
         val actor = activeHero()
-        val atk = actor?.let { heroStats(it).atk } ?: 2
+        val atk = actor?.let { heroStats(it).atk } ?: 3
         var dmg = max(0, card.value + extraBase + atk + ui.teamTempStr)
         val target = getTargetEnemy()
         if (target != null) {
@@ -85,26 +85,28 @@ class GameEngine(
 
     fun cardHeroLabel(card: CardInstance): String {
         val tmpl = CardDatabase.BY_ID[card.id] ?: return "${card.value}"
+        val actor = activeHero()
+        val missingHp = if (actor != null) max(0, heroStats(actor).maxHp - actor.hp) else 0
         return when (tmpl.effect) {
             CardEffectKind.STRIKE, CardEffectKind.VOLT_BREAK, CardEffectKind.ICE_LANCE -> "⚔️ ${calcCardDamage(card)}"
             CardEffectKind.SHIELD, CardEffectKind.NEUTRAL_IRON_SKIN -> "🛡️ +${card.value}"
             CardEffectKind.SHIELD_SLAM -> "🛡️→⚔️ ${calcCardDamage(card, ui.teamShield)}"
             CardEffectKind.COUNTER_STANCE -> "🛡️+${card.value} 🌵+5"
-            CardEffectKind.IRON_FORTRESS -> "🛡️+${card.value} 🌵+6"
+            CardEffectKind.IRON_FORTRESS -> "🛡️+${card.value} ❤️+6"
             CardEffectKind.POISON_STRIKE -> "☠️${calcCardDamage(card)} +พิษ4"
             CardEffectKind.HASTE_STRIKE -> "☠️${calcCardDamage(card)} 💨+22%"
             CardEffectKind.CATALYST_POISON -> "☠️ ×${card.value} +พิษ3"
             CardEffectKind.VENOM_MIST_AOE -> "☠️${calcCardDamage(card)} หมู่"
             CardEffectKind.DETONATE_POISON -> "💥☠️ ระเบิดพิษ!"
             CardEffectKind.TIME_DELAY_STRIKE -> "⚡${calcCardDamage(card)} ⏪45%"
-            CardEffectKind.ALLY_ADVANCE_SHIELD -> "⏩เพื่อน+40% 🛡️7"
+            CardEffectKind.ALLY_ADVANCE_SHIELD -> "⏩เพื่อน+40% 🛡️8"
             CardEffectKind.TEMPO_OVERDRIVE -> "🃏+2 ⏩40% 🌟+1"
             CardEffectKind.CHRONO_SNIPE -> "⚡${calcCardDamage(card)} ⏪35%"
-            CardEffectKind.LIGHT_HEAL -> "❤️+${card.value} 💜-22"
-            CardEffectKind.HOLY_BARRIER_EP -> "🛡️+${card.value} 🌟+1"
+            CardEffectKind.SMITE_LIGHT_HEAL -> "✨${calcCardDamage(card)} ❤️+5"
+            CardEffectKind.HOLY_BARRIER_STRIKE -> "✨${calcCardDamage(card)} 🛡️+8"
+            CardEffectKind.LIGHT_HEAL_BUFF -> "❤️+${card.value}หมู่ 💪+1"
             CardEffectKind.DIVINE_STRIKE_BUFF -> "✨${calcCardDamage(card)} 💪+2"
-            CardEffectKind.PURIFY_CLEANSE -> "💜-${card.value}% 🃏+1"
-            CardEffectKind.RADIANT_NOVA -> "✨${calcCardDamage(card)} หมู่ ❤️+10"
+            CardEffectKind.RADIANT_NOVA -> "✨${calcCardDamage(card)}หมู่ ❤️+9"
             CardEffectKind.FIRE_SLASH -> "🔥${calcCardDamage(card)} +🔥2"
             CardEffectKind.FIREBALL_AOE -> "🔥${calcCardDamage(card)} หมู่"
             CardEffectKind.FLAME_POWER -> "💪+${card.value} 🃏+1"
@@ -112,14 +114,14 @@ class GameEngine(
             CardEffectKind.INFERNO_DETONATE -> "☄️${calcCardDamage(card)} ระเบิด🔥!"
             CardEffectKind.PIERCE_SHOT -> "⚔️${calcCardDamage(card)} ◆◆"
             CardEffectKind.DOUBLE_SHOT -> "⚔️${calcCardDamage(card)} × 2"
-            CardEffectKind.SNARE_DELAY_AOE -> "⏪หมู่ 💥เปราะ"
+            CardEffectKind.SNARE_DELAY_AOE -> "⚔️${calcCardDamage(card)}หมู่ ⏪"
             CardEffectKind.MARK_PREY -> "🎯${calcCardDamage(card)} 💥 🃏+1"
             CardEffectKind.HEADSHOT_EXECUTE -> "🎯${calcCardDamage(card)} (×2<45%)"
             CardEffectKind.BLOOD_DRAIN -> "🩸${calcCardDamage(card)} ❤️+7"
             CardEffectKind.CRIMSON_PACT -> "⚡+1 💪+${card.value} 🃏+1"
-            CardEffectKind.STRESS_FEAST -> "🩸${calcCardDamage(card, ui.teamStress / 5)}"
-            CardEffectKind.SANGUINE_NOVA -> "🩸${calcCardDamage(card)} หมู่ ดูดเลือด"
-            CardEffectKind.BLOOD_SHIELD -> "🛡️+${card.value + 1} (-3HP)"
+            CardEffectKind.BLOOD_REVENGE -> "🩸${calcCardDamage(card, missingHp)}"
+            CardEffectKind.SANGUINE_NOVA -> "🩸${calcCardDamage(card)}หมู่ ❤️ทีม"
+            CardEffectKind.BLOOD_SHIELD -> "🛡️+${card.value + 2} (-3HP)"
             CardEffectKind.FROST_NOVA_DELAY -> "❄️${calcCardDamage(card)} หมู่ ⏪"
             CardEffectKind.SHATTER_BREAK_X2 -> "❄️${calcCardDamage(card)} (×2Break)"
             CardEffectKind.GLACIAL_WALL -> "🛡️+${card.value} 📉อ่อน"
@@ -136,8 +138,8 @@ class GameEngine(
             CardEffectKind.DEATH_SENTENCE -> "💀${calcCardDamage(card)} (<25%ตาย)"
             // Neutral Cards
             CardEffectKind.NEUTRAL_QUICK_STEP -> "🌐⚔️${calcCardDamage(card)} ⏩35%"
-            CardEffectKind.NEUTRAL_GUARD_WALL -> "🌐🛡️+${card.value} 💜-10"
-            CardEffectKind.NEUTRAL_FIRST_AID -> "🌐❤️+${card.value} 💜-15"
+            CardEffectKind.NEUTRAL_GUARD_WALL -> "🌐🛡️+${card.value} ❤️+4"
+            CardEffectKind.NEUTRAL_FIRST_AID -> "🌐❤️+${card.value} เพื่อน"
             CardEffectKind.NEUTRAL_TACTICAL_DRAW -> "🌐🃏+${card.value} 🛡️+5"
             CardEffectKind.NEUTRAL_TIME_CHAIN -> "🌐⚔️${calcCardDamage(card)} ⏪40%"
             CardEffectKind.NEUTRAL_BATON_PASS -> "🌐⏩เพื่อน+45% 🛡️${card.value}"
@@ -149,10 +151,9 @@ class GameEngine(
             CardEffectKind.NEUTRAL_ADRENALINE -> "★⚡+1AP 🃏+1"
             CardEffectKind.NEUTRAL_ECHO_MIRROR -> "★🪞 ร่ายซ้ำ ×2"
             CardEffectKind.NEUTRAL_RIFT_BLADE -> "★🌌${calcCardDamage(card)} ◆◆◆"
-            CardEffectKind.NEUTRAL_TIME_REWIND -> "★⏪45% 💜-${card.value}%"
+            CardEffectKind.NEUTRAL_TIME_REWIND -> "★⏪45% ❤️+${card.value}หมู่"
             CardEffectKind.NEUTRAL_AEGIS_DOME -> "★🛡️+${card.value} 🃏+1"
-            CardEffectKind.NEUTRAL_OVERLOAD_BURST -> "★⚡${calcCardDamage(card)} หมู่ ⏩"
-            CardEffectKind.TRAUMA_CLEAR -> "🧠 คลายสติ +2EP"
+            CardEffectKind.NEUTRAL_OVERLOAD_BURST -> "★⚡${calcCardDamage(card)}หมู่ ⏩"
         }
     }
 
@@ -175,17 +176,17 @@ class GameEngine(
     }
 
     // ==============================================
-    // HOME, PARTY SELECTION & TALENTS
+    // HOME, HERO UNLOCK / BUY WITH 💎 & TALENTS
     // ==============================================
     fun openHome() {
-        ui = ui.copy(screen = Screen.HOME, overlay = Overlay.NONE)
+        ui = ui.copy(screen = Screen.HOME, overlay = Overlay.NONE, inspectLockedHeroId = null)
     }
 
     fun toggleHeroSelection(heroId: String) {
         val tmpl = HeroDatabase.BY_ID[heroId] ?: return
         if (!HeroDatabase.isUnlocked(tmpl, ui.meta)) {
-            onHaptic?.invoke(HapticEvent.HEAVY)
-            emitFeedback("🔒 ${HeroDatabase.unlockProgressText(tmpl, ui.meta)}", 0xFFF43F5E)
+            onHaptic?.invoke(HapticEvent.LIGHT)
+            ui = ui.copy(overlay = Overlay.HERO_UNLOCK, inspectLockedHeroId = heroId)
             return
         }
         val cur = ui.selectedPartyIds.toMutableList()
@@ -197,6 +198,24 @@ class GameEngine(
         }
         onHaptic?.invoke(HapticEvent.LIGHT)
         ui = ui.copy(selectedPartyIds = cur)
+    }
+
+    fun buyLockedHero(heroId: String): Boolean {
+        val tmpl = HeroDatabase.BY_ID[heroId] ?: return false
+        if (HeroDatabase.isUnlocked(tmpl, ui.meta)) return true
+        if (ui.meta.shards < tmpl.shardCost) {
+            onHaptic?.invoke(HapticEvent.HEAVY)
+            return false
+        }
+        val newMeta = ui.meta.copy(
+            shards = ui.meta.shards - tmpl.shardCost,
+            purchasedHeroIds = (ui.meta.purchasedHeroIds + heroId).distinct()
+        )
+        ui = ui.copy(meta = newMeta, overlay = Overlay.NONE, inspectLockedHeroId = null)
+        onPersistMeta?.invoke(newMeta)
+        onHaptic?.invoke(HapticEvent.WIN)
+        emitFeedback("🔓 ปลดล็อก ${tmpl.name}!", 0xFFFDE047)
+        return true
     }
 
     fun changeAscension(delta: Int) {
@@ -221,7 +240,7 @@ class GameEngine(
             "vitality" -> t.copy(vitality = t.vitality + 1)
             "might" -> t.copy(might = t.might + 1)
             "speed" -> t.copy(speed = t.speed + 1)
-            "resolve" -> t.copy(resolve = t.resolve + 1)
+            "fortress" -> t.copy(fortress = t.fortress + 1)
             "greed" -> t.copy(greed = t.greed + 1)
             else -> t
         }
@@ -235,7 +254,7 @@ class GameEngine(
         "vitality" -> ui.meta.talents.vitality
         "might" -> ui.meta.talents.might
         "speed" -> ui.meta.talents.speed
-        "resolve" -> ui.meta.talents.resolve
+        "fortress" -> ui.meta.talents.fortress
         "greed" -> ui.meta.talents.greed
         else -> 0
     }
@@ -243,11 +262,9 @@ class GameEngine(
     private fun computeSynergies(party: List<HeroState>): List<String> {
         val elems = party.map { it.elem }.toSet()
         val avgSpd = party.map { it.baseSpd }.average()
-        val hasDef = party.any { it.id == "ironclad" || it.id == "cleric" }
         val res = mutableListOf<String>()
-        if (elems.size == 3) res.add("🌈 3 ธาตุ (+20% ตีแพ้ทาง)")
-        if (avgSpd >= 115.0) res.add("💨 ทีมไว (+10% โอกาสคริ)")
-        if (hasDef) res.add("🛡️ ทีมสมดุล (-15% Stress)")
+        if (elems.size == 3) res.add("🌈 3 ธาตุ (+20% แพ้ทาง)")
+        if (avgSpd >= 115.0) res.add("💨 ทีมไว (+10% คริ)")
         return res
     }
 
@@ -261,6 +278,10 @@ class GameEngine(
 
         val party = ui.selectedPartyIds.map { id ->
             val t = HeroDatabase.BY_ID[id]!!
+            val w = GearDatabase.starterGear(GearSlot.WEAPON, nextGearUid++)
+            val a = GearDatabase.starterGear(GearSlot.ARMOR, nextGearUid++)
+            val b = GearDatabase.starterGear(GearSlot.BOOTS, nextGearUid++)
+            val startMaxHp = t.hp + ui.meta.talents.vitality * 5 + w.hp + a.hp + b.hp
             HeroState(
                 id = t.id,
                 name = t.name,
@@ -268,19 +289,19 @@ class GameEngine(
                 baseHp = t.hp,
                 baseAtk = t.atk,
                 baseSpd = t.spd,
+                hp = startMaxHp,
                 egoCost = t.egoCost,
                 egoName = t.egoName,
                 egoDesc = t.egoDesc,
                 level = 1,
                 xp = 0,
-                weapon = GearDatabase.starterGear(GearSlot.WEAPON, nextGearUid++),
-                armor = GearDatabase.starterGear(GearSlot.ARMOR, nextGearUid++),
-                boots = GearDatabase.starterGear(GearSlot.BOOTS, nextGearUid++),
+                weapon = w,
+                armor = a,
+                boots = b,
                 deck = t.starterDeck.map { cid -> createCardInstance(cid) }
             )
         }
 
-        val maxHp = calcTeamMaxHp(party, 0)
         ui = ui.copy(
             ascension = ui.selectedAscension,
             floor = 1,
@@ -291,11 +312,7 @@ class GameEngine(
             ap = 2,
             cardsPerTurn = 4,
             ep = 1,
-            teamHp = maxHp,
-            teamMaxHp = maxHp,
-            bonusMaxHp = 0,
             teamShield = 0,
-            teamStress = 0,
             teamTempStr = 0,
             teamThorns = 0,
             doubleCast = 0,
@@ -327,9 +344,6 @@ class GameEngine(
             elitesKilled = s.elitesKilled,
             maxAp = s.maxAp,
             cardsPerTurn = s.cardsPerTurn,
-            teamHp = s.teamHp,
-            bonusMaxHp = s.bonusMaxHp,
-            teamStress = s.teamStress,
             party = s.party,
             synergies = computeSynergies(s.party),
             bag = s.bag,
@@ -338,7 +352,6 @@ class GameEngine(
             shopState = null,
             overlay = Overlay.NONE
         )
-        ui = ui.copy(teamMaxHp = calcTeamMaxHp())
         if (s.floor <= 1) startBattle(RoomType.NORMAL)
         else {
             ui = ui.copy(floor = s.floor - 1)
@@ -357,9 +370,6 @@ class GameEngine(
             elitesKilled = ui.elitesKilled,
             maxAp = ui.maxAp,
             cardsPerTurn = ui.cardsPerTurn,
-            teamHp = ui.teamHp,
-            bonusMaxHp = ui.bonusMaxHp,
-            teamStress = ui.teamStress,
             party = slimParty,
             bag = ui.bag,
             potions = ui.potions,
@@ -377,7 +387,7 @@ class GameEngine(
     }
 
     // ==============================================
-    // TRUE SPEED-BASED ATB BATTLE ENGINE
+    // TRUE SPEED-BASED ATB BATTLE ENGINE (INDIVIDUAL HP + TELEGRAPH)
     // ==============================================
     private fun spawnEnemy(id: String, scale: Double, bonusStr: Int): EnemyState {
         val t = EnemyDatabase.BY_ID[id] ?: EnemyDatabase.ALL.first()
@@ -440,10 +450,11 @@ class GameEngine(
         }
         val readyEnemies = spawned.mapIndexed { i, e -> e.copy(av = e.av + 0.5 + i * 0.2) }
 
-        val ironcladPassiveShield = if (readyParty.any { it.id == "ironclad" }) 5 else 0
+        val ironcladPassiveShield = if (readyParty.any { it.id == "ironclad" && it.isAlive }) 6 else 0
         val relicShield = if (hasRelic("bossShield")) 14 else 0
-        val startShield = readyParty.sumOf { heroStats(it).blk } + ironcladPassiveShield + relicShield
-        val startThorns = (if (readyParty.any { it.id == "ironclad" }) 2 else 0) + (if (hasRelic("bossShield")) 3 else 0)
+        val talentShield = ui.meta.talents.fortress * 4
+        val startShield = readyParty.filter { it.isAlive }.sumOf { heroStats(it).blk } + ironcladPassiveShield + relicShield + talentShield
+        val startThorns = (if (readyParty.any { it.id == "ironclad" && it.isAlive }) 2 else 0) + (if (hasRelic("bossShield")) 3 else 0)
 
         ui = ui.copy(
             screen = Screen.BATTLE,
@@ -452,21 +463,36 @@ class GameEngine(
             enemies = readyEnemies,
             targetEnemyIdx = 0,
             actingEnemyIdx = -1,
+            enemyTelegraphTargetIdx = -1,
+            enemyTelegraphText = null,
+            lastHitHeroIndices = emptySet(),
+            lastHitHeroBadge = null,
+            lastHitEnemyIndices = emptySet(),
+            lastHitEnemyBadge = null,
             teamShield = startShield,
             teamTempStr = 0,
             teamThorns = startThorns,
             doubleCast = 0,
             turretPower = 0,
             ep = 1,
-            hand = emptyList(),
-            teamMaxHp = calcTeamMaxHp(readyParty)
+            hand = emptyList()
         )
         advanceToNextTurn()
     }
 
+    fun clearCombatFlashes() {
+        ui = ui.copy(
+            lastHitHeroIndices = emptySet(),
+            lastHitHeroBadge = null,
+            lastHitEnemyIndices = emptySet(),
+            lastHitEnemyBadge = null,
+            enemyTelegraphText = null
+        )
+    }
+
     /**
-     * Advances the Speed ATB clock to whichever living unit (Hero or Enemy) has the lowest Action Value.
-     * Returns true if the next actor is an Enemy (so the ViewModel can animate enemy action after a brief delay).
+     * Advances the Speed ATB clock to whichever LIVING unit (Hero or Enemy) has the lowest Action Value.
+     * Returns true if the next actor is an Enemy (so ViewModel runs the 2-phase telegraph + impact animation).
      */
     fun advanceToNextTurn(): Boolean {
         if (ui.screen != Screen.BATTLE) return false
@@ -474,16 +500,20 @@ class GameEngine(
             handleVictory()
             return false
         }
+        if (ui.party.none { it.isAlive }) {
+            finishRun(won = false)
+            return false
+        }
 
         data class UnitTick(val isHero: Boolean, val idx: Int, val av: Double, val spd: Int)
         val ticks = mutableListOf<UnitTick>()
-        ui.party.forEachIndexed { i, h -> ticks.add(UnitTick(true, i, h.av, heroStats(h).spd)) }
+        ui.party.forEachIndexed { i, h -> if (h.isAlive) ticks.add(UnitTick(true, i, h.av, heroStats(h).spd)) }
         ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) ticks.add(UnitTick(false, i, e.av, e.spd)) }
         ticks.sortWith(compareBy<UnitTick> { it.av }.thenByDescending { it.spd })
 
         val next = ticks.first()
         val dt = next.av
-        val newParty = ui.party.map { it.copy(av = max(0.0, it.av - dt)) }
+        val newParty = ui.party.map { if (it.isAlive) it.copy(av = max(0.0, it.av - dt)) else it }
         val newEnemies = ui.enemies.map { if (it.hp > 0) it.copy(av = max(0.0, it.av - dt)) else it }
         ui = ui.copy(party = newParty, enemies = newEnemies)
 
@@ -491,14 +521,42 @@ class GameEngine(
             startHeroTurn(next.idx)
             false
         } else {
-            ui = ui.copy(
-                isPlayerTurn = false,
-                actingEnemyIdx = next.idx,
-                hand = emptyList()
-            )
-            refreshTurnQueue()
+            prepareEnemyTelegraph(next.idx)
             true
         }
+    }
+
+    private fun pickEnemyHeroTarget(): Int {
+        val aliveIndices = ui.party.mapIndexedNotNull { i, h -> if (h.isAlive) i else null }
+        if (aliveIndices.isEmpty()) return -1
+        // Ironclad naturally attracts 50% of single-target hits when alive!
+        val tankIdx = aliveIndices.find { ui.party[it].id == "ironclad" }
+        if (tankIdx != null && aliveIndices.size > 1 && rng.nextDouble() < 0.50) return tankIdx
+        return aliveIndices[rng.nextInt(aliveIndices.size)]
+    }
+
+    private fun prepareEnemyTelegraph(enemyIdx: Int) {
+        val e = ui.enemies.getOrNull(enemyIdx)
+        val intent = e?.currentIntent()
+        val targetHeroIdx = if (intent?.type == EnemyIntentType.AOE_ATTACK) -1 else pickEnemyHeroTarget()
+        val targetLabel = when {
+            intent == null -> ""
+            intent.type == EnemyIntentType.AOE_ATTACK -> "ทั้งทีม!"
+            targetHeroIdx >= 0 -> ui.party[targetHeroIdx].name
+            else -> "ทีม"
+        }
+        ui = ui.copy(
+            isPlayerTurn = false,
+            actingEnemyIdx = enemyIdx,
+            enemyTelegraphTargetIdx = targetHeroIdx,
+            enemyTelegraphText = if (e != null) "⚔️ ${e.name} → $targetLabel" else null,
+            lastHitHeroIndices = emptySet(),
+            lastHitHeroBadge = null,
+            lastHitEnemyIndices = emptySet(),
+            lastHitEnemyBadge = null,
+            hand = emptyList()
+        )
+        refreshTurnQueue()
     }
 
     private fun startHeroTurn(heroIdx: Int) {
@@ -506,15 +564,18 @@ class GameEngine(
             isPlayerTurn = true,
             activeHeroIdx = heroIdx,
             actingEnemyIdx = -1,
+            enemyTelegraphTargetIdx = -1,
+            enemyTelegraphText = null,
+            lastHitHeroIndices = emptySet(),
+            lastHitHeroBadge = null,
             ap = ui.maxAp,
             doubleCast = 0,
             hand = emptyList()
         )
         drawActiveHeroCards(ui.cardsPerTurn)
 
-        // 30% chance to spark Epiphany on 1 un-evolved non-trauma card in hand
-        val cands = ui.hand.mapIndexedNotNull { idx, c -> if (c.type != CardType.TRAUMA && !c.evolved) idx else null }
-        if (cands.isNotEmpty() && rng.nextDouble() < 0.30) {
+        val cands = ui.hand.mapIndexedNotNull { idx, c -> if (!c.evolved) idx else null }
+        if (cands.isNotEmpty() && rng.nextDouble() < 0.28) {
             val pickIdx = cands[rng.nextInt(cands.size)]
             val updatedHand = ui.hand.toMutableList()
             updatedHand[pickIdx] = updatedHand[pickIdx].copy(epiphanyLit = true)
@@ -551,7 +612,7 @@ class GameEngine(
         data class Sim(val isHero: Boolean, val idx: Int, val id: String, val name: String, val spd: Int, var av: Double, val active: Boolean)
         val sims = mutableListOf<Sim>()
         ui.party.forEachIndexed { i, h ->
-            sims.add(Sim(true, i, h.id, h.name, heroStats(h).spd, h.av, ui.isPlayerTurn && ui.activeHeroIdx == i))
+            if (h.isAlive) sims.add(Sim(true, i, h.id, h.name, heroStats(h).spd, h.av, ui.isPlayerTurn && ui.activeHeroIdx == i))
         }
         ui.enemies.forEachIndexed { i, e ->
             if (e.hp > 0) sims.add(Sim(false, i, e.templateId, e.name, e.spd, e.av, !ui.isPlayerTurn && ui.actingEnemyIdx == i))
@@ -602,7 +663,7 @@ class GameEngine(
     }
 
     // ==============================================
-    // PLAY CARD & EXECUTE ALL 69 SKILL EFFECTS
+    // PLAY CARD & EXECUTE ALL 68 SKILL EFFECTS
     // ==============================================
     fun playCard(handIndex: Int): Boolean {
         if (ui.screen != Screen.BATTLE || !ui.isPlayerTurn || ui.overlay != Overlay.NONE) return false
@@ -616,9 +677,14 @@ class GameEngine(
         val heroIdx = ui.activeHeroIdx
         val newHand = ui.hand.toMutableList()
         newHand.removeAt(handIndex)
-        ui = ui.copy(ap = ui.ap - card.cost, hand = newHand)
+        ui = ui.copy(
+            ap = ui.ap - card.cost,
+            hand = newHand,
+            lastHitEnemyIndices = emptySet(),
+            lastHitEnemyBadge = null
+        )
 
-        if (card.type != CardType.POWER && card.type != CardType.TRAUMA) {
+        if (card.type != CardType.POWER) {
             val h = ui.party[heroIdx]
             updateHeroAt(heroIdx, h.copy(discardPile = h.discardPile + card.copy(epiphanyLit = false)))
         }
@@ -634,7 +700,6 @@ class GameEngine(
             executeCardEffect(card, tmpl)
         }
 
-        // Epiphany Permanent Bonuses
         if (card.drawBonus > 0) drawActiveHeroCards(card.drawBonus)
         if (card.epBonus > 0) ui = ui.copy(ep = min(ui.maxEp, ui.ep + card.epBonus))
         if (card.assistBonus > 0 && ui.enemies.any { it.hp > 0 }) {
@@ -642,13 +707,12 @@ class GameEngine(
             damageEnemyAt(ui.targetEnemyIdx, card, card.assistBonus, 0)
         }
 
-        // Mecha Turret auto-fire
         if (ui.turretPower > 0 && ui.enemies.any { it.hp > 0 }) {
             ensureValidTarget()
             val idx = ui.targetEnemyIdx
             val t = ui.enemies[idx]
             updateEnemyAt(idx, t.copy(hp = max(0, t.hp - ui.turretPower)))
-            emitFeedback("⚙️-${ui.turretPower}", 0xFFFBBF24)
+            ui = ui.copy(lastHitEnemyIndices = ui.lastHitEnemyIndices + idx)
         }
 
         ui = ui.copy(ep = min(ui.maxEp, ui.ep + 1))
@@ -661,8 +725,7 @@ class GameEngine(
         ensureValidTarget()
         refreshTurnQueue()
 
-        // Mid-combat Epiphany evolution prompt
-        if (card.epiphanyLit && !card.evolved && card.type != CardType.TRAUMA) {
+        if (card.epiphanyLit && !card.evolved) {
             openEpiphany(heroIdx, card)
         }
         return true
@@ -682,11 +745,10 @@ class GameEngine(
             CardEffectKind.COUNTER_STANCE -> {
                 gainShield(card.value)
                 ui = ui.copy(teamThorns = ui.teamThorns + 5)
-                emitFeedback("🛡️+${card.value} 🌵+5", 0xFF38BDF8)
             }
             CardEffectKind.IRON_FORTRESS -> {
                 gainShield(card.value)
-                reduceStress(18)
+                healAllLivingHeroes(6)
                 ui = ui.copy(teamThorns = ui.teamThorns + 6)
             }
             CardEffectKind.POISON_STRIKE -> {
@@ -699,8 +761,7 @@ class GameEngine(
             }
             CardEffectKind.CATALYST_POISON -> {
                 modifyEnemy(targetIdx) { it.copy(poison = (it.poison + 3) * max(2, card.value)) }
-                emitFeedback("☠️×${max(2, card.value)}!", 0xFF4ADE80)
-                onHaptic?.invoke(HapticEvent.LIGHT)
+                markEnemyHit(targetIdx, "☠️×${max(2, card.value)}!")
             }
             CardEffectKind.VENOM_MIST_AOE -> {
                 hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
@@ -717,7 +778,7 @@ class GameEngine(
             }
             CardEffectKind.ALLY_ADVANCE_SHIELD -> {
                 boostNextAllyTurn(40)
-                gainShield(7)
+                gainShield(8)
             }
             CardEffectKind.TEMPO_OVERDRIVE -> {
                 drawActiveHeroCards(2)
@@ -730,28 +791,27 @@ class GameEngine(
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
                 delayEnemyAt(targetIdx, 35)
             }
-            CardEffectKind.LIGHT_HEAL -> {
-                healTeam(card.value)
-                reduceStress(22)
+            CardEffectKind.SMITE_LIGHT_HEAL -> {
+                damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
+                healLowestHero(5)
             }
-            CardEffectKind.HOLY_BARRIER_EP -> {
-                gainShield(card.value)
+            CardEffectKind.HOLY_BARRIER_STRIKE -> {
+                damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
+                gainShield(8)
                 ui = ui.copy(ep = min(ui.maxEp, ui.ep + 1))
+            }
+            CardEffectKind.LIGHT_HEAL_BUFF -> {
+                healAllLivingHeroes(card.value)
+                ui = ui.copy(teamTempStr = ui.teamTempStr + 1)
+                emitFeedback("❤️+${card.value} 💪+1", 0xFF4ADE80)
             }
             CardEffectKind.DIVINE_STRIKE_BUFF -> {
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
                 ui = ui.copy(teamTempStr = ui.teamTempStr + 2)
-                emitFeedback("💪+2 ทีม!", 0xFFFDE047)
-            }
-            CardEffectKind.PURIFY_CLEANSE -> {
-                reduceStress(card.value)
-                ui = ui.copy(hand = ui.hand.filter { it.type != CardType.TRAUMA })
-                drawActiveHeroCards(1)
-                emitFeedback("✨ ชำระล้าง!", 0xFFFDE047)
             }
             CardEffectKind.RADIANT_NOVA -> {
                 hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
-                healTeam(10)
+                healAllLivingHeroes(9)
             }
             CardEffectKind.FIRE_SLASH -> {
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
@@ -772,10 +832,7 @@ class GameEngine(
             }
             CardEffectKind.INFERNO_DETONATE -> {
                 ui.enemies.forEachIndexed { i, e ->
-                    if (e.hp > 0) {
-                        val bonus = e.burn * 2
-                        damageEnemyAt(i, card, calcCardDamage(card, bonus), card.breakDmg)
-                    }
+                    if (e.hp > 0) damageEnemyAt(i, card, calcCardDamage(card, e.burn * 2), card.breakDmg)
                 }
             }
             CardEffectKind.PIERCE_SHOT -> {
@@ -785,11 +842,10 @@ class GameEngine(
             CardEffectKind.DOUBLE_SHOT -> {
                 val d = calcCardDamage(card)
                 damageEnemyAt(targetIdx, card, d, card.breakDmg)
-                if ((ui.enemies.getOrNull(targetIdx)?.hp ?: 0) > 0) {
-                    damageEnemyAt(targetIdx, card, d, card.breakDmg)
-                }
+                if ((ui.enemies.getOrNull(targetIdx)?.hp ?: 0) > 0) damageEnemyAt(targetIdx, card, d, card.breakDmg)
             }
             CardEffectKind.SNARE_DELAY_AOE -> {
+                hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
                 ui.enemies.forEachIndexed { i, e ->
                     if (e.hp > 0) {
                         delayEnemyAt(i, 35)
@@ -809,26 +865,29 @@ class GameEngine(
             }
             CardEffectKind.BLOOD_DRAIN -> {
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
-                healTeam(7)
+                healHeroAt(heroIdx, 7)
             }
             CardEffectKind.CRIMSON_PACT -> {
-                ui = ui.copy(teamHp = max(1, ui.teamHp - 5), ap = ui.ap + 1, teamTempStr = ui.teamTempStr + card.value)
+                val h = ui.party[heroIdx]
+                updateHeroAt(heroIdx, h.copy(hp = max(1, h.hp - 4)))
+                ui = ui.copy(ap = ui.ap + 1, teamTempStr = ui.teamTempStr + card.value)
                 drawActiveHeroCards(1)
                 emitFeedback("🩸⚡+1AP 💪+${card.value}", 0xFFFB7185)
             }
-            CardEffectKind.STRESS_FEAST -> {
-                val bonus = ui.teamStress / 5
-                reduceStress(30)
-                damageEnemyAt(targetIdx, card, calcCardDamage(card, bonus), card.breakDmg)
+            CardEffectKind.BLOOD_REVENGE -> {
+                val h = ui.party[heroIdx]
+                val missing = max(0, heroStats(h).maxHp - h.hp)
+                damageEnemyAt(targetIdx, card, calcCardDamage(card, missing), card.breakDmg)
             }
             CardEffectKind.SANGUINE_NOVA -> {
-                val aliveCount = ui.enemies.count { it.hp > 0 }
+                val aliveEnemies = ui.enemies.count { it.hp > 0 }
                 hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
-                healTeam(aliveCount * 5)
+                healAllLivingHeroes(aliveEnemies * 4)
             }
             CardEffectKind.BLOOD_SHIELD -> {
-                ui = ui.copy(teamHp = max(1, ui.teamHp - 3))
-                gainShield(card.value + 1)
+                val h = ui.party[heroIdx]
+                updateHeroAt(heroIdx, h.copy(hp = max(1, h.hp - 3)))
+                gainShield(card.value + 2)
             }
             CardEffectKind.FROST_NOVA_DELAY -> {
                 hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
@@ -892,7 +951,7 @@ class GameEngine(
                 val e = ui.enemies.getOrNull(targetIdx)
                 if (e != null && e.hp.toDouble() / e.maxHp <= 0.25) {
                     updateEnemyAt(targetIdx, e.copy(hp = 0))
-                    emitFeedback("💀 ประหาร!", 0xFFE879F9)
+                    markEnemyHit(targetIdx, "💀 ประหาร!")
                     onHaptic?.invoke(HapticEvent.HEAVY)
                 } else {
                     damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
@@ -905,11 +964,10 @@ class GameEngine(
             }
             CardEffectKind.NEUTRAL_GUARD_WALL -> {
                 gainShield(card.value)
-                reduceStress(10)
+                healHeroAt(heroIdx, 4)
             }
             CardEffectKind.NEUTRAL_FIRST_AID -> {
-                healTeam(card.value)
-                reduceStress(15)
+                healLowestHero(card.value)
             }
             CardEffectKind.NEUTRAL_TACTICAL_DRAW -> {
                 drawActiveHeroCards(card.value)
@@ -928,7 +986,7 @@ class GameEngine(
             }
             CardEffectKind.NEUTRAL_BATTLE_CRY -> {
                 ui = ui.copy(teamTempStr = ui.teamTempStr + card.value, ep = min(ui.maxEp, ui.ep + 1))
-                emitFeedback("💪+${card.value} 🌟+1EP", 0xFFFDE047)
+                emitFeedback("💪+${card.value} 🌟+1", 0xFFFDE047)
             }
             CardEffectKind.NEUTRAL_WEAKEN_DART -> {
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg)
@@ -940,7 +998,7 @@ class GameEngine(
             }
             CardEffectKind.NEUTRAL_VENOM_FLASK -> {
                 ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) updateEnemyAt(i, e.copy(poison = e.poison + 4, burn = e.burn + 3)) }
-                emitFeedback("☠️4 🔥3 หมู่!", 0xFF4ADE80)
+                ui = ui.copy(lastHitEnemyIndices = ui.enemies.indices.filter { ui.enemies[it].hp > 0 }.toSet(), lastHitEnemyBadge = "☠️4🔥3")
             }
             CardEffectKind.NEUTRAL_SOUL_SPARK -> {
                 ui = ui.copy(ep = min(ui.maxEp, ui.ep + card.value))
@@ -953,14 +1011,14 @@ class GameEngine(
             }
             CardEffectKind.NEUTRAL_ECHO_MIRROR -> {
                 ui = ui.copy(doubleCast = ui.doubleCast + card.value)
-                emitFeedback("🪞 ร่ายซ้ำ ×2!", 0xFFFDE047)
+                emitFeedback("🪞 ×2!", 0xFFFDE047)
             }
             CardEffectKind.NEUTRAL_RIFT_BLADE -> {
                 damageEnemyAt(targetIdx, card, calcCardDamage(card), card.breakDmg, ignoreWeakCheck = true)
             }
             CardEffectKind.NEUTRAL_TIME_REWIND -> {
                 ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) delayEnemyAt(i, 45) }
-                reduceStress(card.value)
+                healAllLivingHeroes(card.value)
             }
             CardEffectKind.NEUTRAL_AEGIS_DOME -> {
                 gainShield(card.value)
@@ -971,11 +1029,11 @@ class GameEngine(
                 hitAllEnemies(card, calcCardDamage(card), card.breakDmg)
                 boostHeroNextTurn(heroIdx, 0.30)
             }
-            CardEffectKind.TRAUMA_CLEAR -> {
-                ui = ui.copy(ep = min(ui.maxEp, ui.ep + 2))
-                emitFeedback("✨ ฟื้นสติ +2EP!", 0xFFC084FC)
-            }
         }
+    }
+
+    private fun markEnemyHit(idx: Int, badge: String) {
+        ui = ui.copy(lastHitEnemyIndices = ui.lastHitEnemyIndices + idx, lastHitEnemyBadge = badge)
     }
 
     private fun damageEnemyAt(idx: Int, card: CardInstance, rawDmg: Int, breakPower: Int, ignoreWeakCheck: Boolean = false) {
@@ -995,7 +1053,9 @@ class GameEngine(
         }
         val newHp = max(0, e.hp - dmg)
         var updated = e.copy(hp = newHp, block = blk)
-        emitFeedback(if (isCrit) "💥-$dmg!" else "-$dmg", if (isCrit) 0xFFFDE047 else 0xFFFB7185)
+        val badge = if (isCrit) "💥-$dmg!" else "⚔️-$dmg"
+        markEnemyHit(idx, badge)
+        emitFeedback(badge, if (isCrit) 0xFFFDE047 else 0xFFFB923C)
         onHaptic?.invoke(HapticEvent.LIGHT)
 
         val effElem = if (card.neutral && actor != null) actor.elem else card.elem
@@ -1006,10 +1066,10 @@ class GameEngine(
                 val unitAv = BASE_AV / max(40, updated.spd)
                 updated = updated.copy(tenacity = 0, broken = true, av = updated.av + unitAv * 0.5)
                 updateEnemyAt(idx, updated)
-                reduceStress(15)
                 drawActiveHeroCards(1)
                 recordBreak()
                 onHaptic?.invoke(HapticEvent.HEAVY)
+                markEnemyHit(idx, "💥BREAK!")
                 emitFeedback("💥 BREAK! ⏪50%", 0xFFFDE047)
                 return
             } else {
@@ -1030,7 +1090,6 @@ class GameEngine(
         if (e.hp <= 0) return
         val unitAv = BASE_AV / max(40, e.spd)
         updateEnemyAt(idx, e.copy(av = e.av + unitAv * (pct / 100.0)))
-        emitFeedback("⏪ถอย $pct%!", 0xFF38BDF8)
     }
 
     private fun boostHeroNextTurn(heroIdx: Int, amount: Double) {
@@ -1041,15 +1100,15 @@ class GameEngine(
     private fun boostNextAllyTurn(pct: Int) {
         val curIdx = ui.activeHeroIdx
         val target = ui.party.mapIndexed { i, h -> i to h }
-            .filter { it.first != curIdx }
+            .filter { it.first != curIdx && it.second.isAlive }
             .minByOrNull { it.second.av } ?: return
         val unitAv = BASE_AV / max(40, heroStats(target.second).spd)
         updateHeroAt(target.first, target.second.copy(av = max(1.0, target.second.av - unitAv * (pct / 100.0))))
-        emitFeedback("⏩${target.second.name} ขึ้นคิว!", 0xFF22D3EE)
+        emitFeedback("⏩${target.second.name}!", 0xFF22D3EE)
     }
 
     // ==============================================
-    // END HERO TURN & EXECUTE ENEMY TURN
+    // END HERO TURN & 2-PHASE ENEMY TURN RESOLUTION
     // ==============================================
     fun endHeroTurn(): Boolean {
         if (ui.screen != Screen.BATTLE || !ui.isPlayerTurn || ui.overlay != Overlay.NONE) return false
@@ -1060,23 +1119,24 @@ class GameEngine(
         val boost = min(0.60, h.nextTurnBoost)
         val newAv = (BASE_AV / max(40, spd)) * (1.0 - boost)
         updateHeroAt(idx, h.copy(discardPile = newDiscard, av = newAv, nextTurnBoost = 0.0))
-        ui = ui.copy(hand = emptyList())
+        ui = ui.copy(hand = emptyList(), lastHitEnemyIndices = emptySet(), lastHitEnemyBadge = null)
         return advanceToNextTurn()
     }
 
     /**
-     * Resolves the currently acting enemy's turn, then advances ATB clock.
-     * Returns true if another enemy acts immediately next.
+     * Phase 2 of Enemy Turn: Executes the telegraphed attack on the targeted Hero(es) and highlights hit hero(es).
+     * Does NOT advance to the next turn yet so the UI can pause 650ms for the player to read the hit!
+     * Call [finishEnemyTurnAndAdvance] right after the impact pause.
      */
-    fun resolveEnemyTurn(): Boolean {
-        if (ui.screen != Screen.BATTLE || ui.isPlayerTurn) return false
+    fun executeEnemyImpact() {
+        if (ui.screen != Screen.BATTLE || ui.isPlayerTurn) return
         val idx = ui.actingEnemyIdx
-        var e = ui.enemies.getOrNull(idx)
-        if (e == null || e.hp <= 0) return advanceToNextTurn()
+        var e = ui.enemies.getOrNull(idx) ?: return
+        if (e.hp <= 0) return
 
         e = e.copy(block = 0, vulnerable = max(0, e.vulnerable - 1))
 
-        // Poison & Burn DoTs tick on the enemy's own turn!
+        // Poison & Burn DoTs tick first
         val dotDmg = e.poison + e.burn
         if (dotDmg > 0) {
             e = e.copy(
@@ -1085,14 +1145,8 @@ class GameEngine(
                 burn = max(0, e.burn - 1)
             )
             updateEnemyAt(idx, e)
-            emitFeedback("☠️🔥-$dotDmg", 0xFF4ADE80)
-            if (e.hp <= 0) {
-                if (ui.enemies.all { it.hp <= 0 }) {
-                    handleVictory()
-                    return false
-                }
-                return advanceToNextTurn()
-            }
+            markEnemyHit(idx, "☠️🔥-$dotDmg")
+            if (e.hp <= 0) return
         }
 
         val wasBroken = e.broken
@@ -1110,42 +1164,66 @@ class GameEngine(
 
         if (intent.type == EnemyIntentType.HEAL_ALLIES) {
             ui = ui.copy(enemies = ui.enemies.map { a -> if (a.hp > 0) a.copy(hp = min(a.maxHp, a.hp + intent.heal)) else a })
-            emitFeedback("💚+${intent.heal}", 0xFF4ADE80)
         }
         if (intent.block > 0) e = e.copy(block = e.block + intent.block)
 
-        val totalDmg = max(2, ((intent.damage + e.strength) * mult).roundToInt())
-        var dmgLeft = totalDmg
-        var shield = ui.teamShield
-        if (shield > 0) {
-            val blocked = min(shield, dmgLeft)
-            shield -= blocked
-            dmgLeft -= blocked
+        val rawHit = max(2, ((intent.damage + e.strength) * mult).roundToInt())
+        val targets = if (intent.type == EnemyIntentType.AOE_ATTACK) {
+            ui.party.mapIndexedNotNull { i, h -> if (h.isAlive) i else null }
+        } else {
+            val picked = ui.enemyTelegraphTargetIdx.takeIf { ui.party.getOrNull(it)?.isAlive == true } ?: pickEnemyHeroTarget()
+            if (picked >= 0) listOf(picked) else emptyList()
         }
-        // Soft shield decay (35%) after absorbing an enemy attack
+
+        var shield = ui.teamShield
+        var totalHpLost = 0
+        val hitIndices = mutableSetOf<Int>()
+        val updatedParty = ui.party.toMutableList()
+
+        targets.forEach { hIdx ->
+            var dmgLeft = rawHit
+            if (shield > 0) {
+                val blocked = min(shield, dmgLeft)
+                shield -= blocked
+                dmgLeft -= blocked
+            }
+            if (dmgLeft > 0) {
+                val h = updatedParty[hIdx]
+                updatedParty[hIdx] = h.copy(hp = max(0, h.hp - dmgLeft))
+                totalHpLost += dmgLeft
+            }
+            hitIndices.add(hIdx)
+        }
         shield = floor(shield * 0.65).toInt()
-        ui = ui.copy(teamShield = shield)
 
         // Thorns reflect back to attacking enemy!
         if (ui.teamThorns > 0 && e.hp > 0) {
             e = e.copy(hp = max(0, e.hp - ui.teamThorns))
         }
 
-        if (dmgLeft > 0) {
-            val nextHp = max(0, ui.teamHp - dmgLeft)
-            ui = ui.copy(teamHp = nextHp)
-            onHaptic?.invoke(HapticEvent.HEAVY)
-            emitFeedback("-$dmgLeft HP!", 0xFFEF4444)
-            addStress((intent.stress * mult).roundToInt())
-        } else {
-            onHaptic?.invoke(HapticEvent.SHIELD)
-            emitFeedback("🛡️ BLOCK!", 0xFF38BDF8)
-        }
-
         e = e.copy(av = BASE_AV / max(40, e.spd))
         updateEnemyAt(idx, e)
 
-        if (ui.teamHp <= 0) {
+        val blockedAll = totalHpLost == 0
+        val badge = if (blockedAll) "🛡️ กันได้!" else "-${if (targets.size > 1) "${rawHit}หมู่" else "$totalHpLost"} HP!"
+        ui = ui.copy(
+            party = updatedParty,
+            teamShield = shield,
+            lastHitHeroIndices = hitIndices,
+            lastHitHeroBadge = badge,
+            lastHitWasBlocked = blockedAll,
+            enemyTelegraphText = if (blockedAll) "🛡️ โล่กัน ${e.name} ได้หมด!" else "💥 ${e.name} ตีโดน $badge"
+        )
+        onHaptic?.invoke(if (blockedAll) HapticEvent.SHIELD else HapticEvent.HEAVY)
+    }
+
+    /**
+     * Called after the post-impact pause so the player had time to see who got hit.
+     * Returns true if another enemy acts immediately next.
+     */
+    fun finishEnemyTurnAndAdvance(): Boolean {
+        if (ui.screen != Screen.BATTLE) return false
+        if (ui.party.none { it.isAlive }) {
             finishRun(won = false)
             return false
         }
@@ -1153,9 +1231,14 @@ class GameEngine(
             handleVictory()
             return false
         }
-
-        ui = ui.copy(actingEnemyIdx = -1)
+        ui = ui.copy(actingEnemyIdx = -1, enemyTelegraphTargetIdx = -1, enemyTelegraphText = null)
         return advanceToNextTurn()
+    }
+
+    /** Convenience helper for JVM unit tests running a full enemy turn synchronously. */
+    fun resolveEnemyTurn(): Boolean {
+        executeEnemyImpact()
+        return finishEnemyTurnAndAdvance()
     }
 
     // ==============================================
@@ -1194,13 +1277,8 @@ class GameEngine(
         persistActiveRun()
     }
 
-    fun openOverlay(overlay: Overlay) {
-        ui = ui.copy(overlay = overlay)
-    }
-
-    fun closeOverlay() {
-        ui = ui.copy(overlay = Overlay.NONE)
-    }
+    fun openOverlay(overlay: Overlay) { ui = ui.copy(overlay = overlay) }
+    fun closeOverlay() { ui = ui.copy(overlay = Overlay.NONE, inspectLockedHeroId = null) }
 
     fun usePotion(slotIndex: Int) {
         if (ui.screen != Screen.BATTLE || !ui.isPlayerTurn) return
@@ -1211,8 +1289,8 @@ class GameEngine(
         onHaptic?.invoke(HapticEvent.SHIELD)
 
         when (p.id) {
-            "healPot" -> { healTeam(24); reduceStress(15) }
-            "calmPot" -> { reduceStress(50); ui = ui.copy(hand = ui.hand.filter { it.type != CardType.TRAUMA }) }
+            "healPot" -> healAndReviveAll(18)
+            "atkPot" -> { ui = ui.copy(teamTempStr = ui.teamTempStr + 3); emitFeedback("🔥 ทีม +3 ATK!", 0xFFF97316) }
             "hastePot" -> { ui = ui.copy(ap = ui.ap + 1); drawActiveHeroCards(2) }
             "breakPot" -> hitAllEnemies(createCardInstance("armorBreakBomb"), 15, 2, ignoreWeakCheck = true)
             "shieldPot" -> gainShield(18)
@@ -1225,7 +1303,7 @@ class GameEngine(
     fun castEgoSkill(heroIdx: Int) {
         if (ui.screen != Screen.BATTLE || !ui.isPlayerTurn) return
         val h = ui.party.getOrNull(heroIdx) ?: return
-        if (ui.ep < h.egoCost) return
+        if (!h.isAlive || ui.ep < h.egoCost) return
 
         ui = ui.copy(ep = ui.ep - h.egoCost, overlay = Overlay.NONE)
         onHaptic?.invoke(HapticEvent.HEAVY)
@@ -1237,21 +1315,21 @@ class GameEngine(
         val tIdx = ui.targetEnemyIdx
 
         when (h.id) {
-            "ironclad" -> { gainShield(24); ui = ui.copy(teamThorns = ui.teamThorns + 5); reduceStress(25) }
-            "venom" -> ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) { modifyEnemy(i) { it.copy(poison = it.poison + 6) }; damageEnemyAt(i, dummy, 4, 1) } }
-            "chrono" -> { drawActiveHeroCards(1); ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) delayEnemyAt(i, 55) } }
-            "cleric" -> { healTeam(24); reduceStress(45) }
+            "ironclad" -> { gainShield(24); ui = ui.copy(teamThorns = ui.teamThorns + 5); hitAllEnemies(dummy, 12 + atk, 1) }
+            "venom" -> ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) { modifyEnemy(i) { it.copy(poison = it.poison + 6) }; damageEnemyAt(i, dummy, 8, 1) } }
+            "chrono" -> { hitAllEnemies(dummy, 12 + atk, 1); drawActiveHeroCards(1); ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) delayEnemyAt(i, 55) } }
+            "cleric" -> { hitAllEnemies(dummy, 14 + atk, 1); healAndReviveAll(18) }
             "pyro" -> { hitAllEnemies(dummy, 22 + atk, 2); ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) modifyEnemy(i) { it.copy(burn = it.burn + 5) } } }
-            "ranger" -> { modifyEnemy(tIdx) { it.copy(vulnerable = it.vulnerable + 2) }; damageEnemyAt(tIdx, dummy, 18 + atk, 3) }
-            "vampire" -> { hitAllEnemies(dummy, 16 + atk, 1); healTeam(18) }
-            "frost" -> { hitAllEnemies(dummy, 14 + atk, 2); ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) delayEnemyAt(i, 40) } }
-            "mecha" -> { ui = ui.copy(turretPower = ui.turretPower + 5); gainShield(16) }
+            "ranger" -> { modifyEnemy(tIdx) { it.copy(vulnerable = it.vulnerable + 2) }; damageEnemyAt(tIdx, dummy, 20 + atk, 3) }
+            "vampire" -> { hitAllEnemies(dummy, 18 + atk, 1); healAllLivingHeroes(14) }
+            "frost" -> { hitAllEnemies(dummy, 16 + atk, 2); ui.enemies.forEachIndexed { i, e -> if (e.hp > 0) delayEnemyAt(i, 40) } }
+            "mecha" -> { ui = ui.copy(turretPower = ui.turretPower + 5); gainShield(16); hitAllEnemies(dummy, 10 + atk, 1) }
             "reaper" -> {
                 val e = ui.enemies.getOrNull(tIdx)
                 if (e != null) {
                     modifyEnemy(tIdx) { it.copy(block = 0) }
-                    if (e.hp.toDouble() / e.maxHp <= 0.30) updateEnemyAt(tIdx, e.copy(hp = 0))
-                    else damageEnemyAt(tIdx, dummy, 26 + atk, 2)
+                    if (e.hp.toDouble() / e.maxHp <= 0.30) { updateEnemyAt(tIdx, e.copy(hp = 0)); markEnemyHit(tIdx, "💀 ประหาร!") }
+                    else damageEnemyAt(tIdx, dummy, 28 + atk, 2)
                 }
             }
         }
@@ -1260,7 +1338,7 @@ class GameEngine(
     }
 
     // ==============================================
-    // SIMPLE GEAR: EQUIP / SWAP OR SELL ONLY (NO ENHANCE!)
+    // SIMPLE GEAR: EQUIP / SWAP OR SELL ONLY
     // ==============================================
     fun openLootGearOverlay(gear: GearItem, bagIndex: Int = -1, onDone: (() -> Unit)? = null) {
         lootAfterAction = onDone
@@ -1272,21 +1350,16 @@ class GameEngine(
         val h = ui.party.getOrNull(heroIdx) ?: return
         val oldGear = h.gearFor(gear.slot)
         val newBag = ui.bag.toMutableList()
-        if (ui.pendingLootBagIndex >= 0 && ui.pendingLootBagIndex < newBag.size) {
-            newBag.removeAt(ui.pendingLootBagIndex)
-        }
+        if (ui.pendingLootBagIndex >= 0 && ui.pendingLootBagIndex < newBag.size) newBag.removeAt(ui.pendingLootBagIndex)
         newBag.add(oldGear)
-        updateHeroAt(heroIdx, h.withGear(gear.slot, gear))
 
-        val newMaxHp = calcTeamMaxHp()
-        ui = ui.copy(
-            bag = newBag,
-            teamMaxHp = newMaxHp,
-            teamHp = min(newMaxHp, ui.teamHp + max(0, gear.hp - oldGear.hp)),
-            overlay = Overlay.NONE,
-            pendingLootGear = null,
-            pendingLootBagIndex = -1
-        )
+        var updated = h.withGear(gear.slot, gear)
+        val newMax = heroStats(updated).maxHp
+        val hpBoost = max(0, gear.hp - oldGear.hp)
+        if (updated.isAlive) updated = updated.copy(hp = min(newMax, updated.hp + hpBoost))
+        updateHeroAt(heroIdx, updated)
+
+        ui = ui.copy(bag = newBag, overlay = Overlay.NONE, pendingLootGear = null, pendingLootBagIndex = -1)
         recordGearAction()
         onHaptic?.invoke(HapticEvent.WIN)
         refreshTurnQueue()
@@ -1305,16 +1378,8 @@ class GameEngine(
     fun sellPendingLoot() {
         val gear = ui.pendingLootGear ?: return
         val newBag = ui.bag.toMutableList()
-        if (ui.pendingLootBagIndex >= 0 && ui.pendingLootBagIndex < newBag.size) {
-            newBag.removeAt(ui.pendingLootBagIndex)
-        }
-        ui = ui.copy(
-            bag = newBag,
-            gold = ui.gold + gear.sellPrice,
-            overlay = Overlay.NONE,
-            pendingLootGear = null,
-            pendingLootBagIndex = -1
-        )
+        if (ui.pendingLootBagIndex >= 0 && ui.pendingLootBagIndex < newBag.size) newBag.removeAt(ui.pendingLootBagIndex)
+        ui = ui.copy(bag = newBag, gold = ui.gold + gear.sellPrice, overlay = Overlay.NONE, pendingLootGear = null, pendingLootBagIndex = -1)
         recordGearAction()
         onHaptic?.invoke(HapticEvent.LIGHT)
         emitFeedback("+${gear.sellPrice}🪙", 0xFFFBBF24)
@@ -1328,9 +1393,11 @@ class GameEngine(
         val oldGear = h.gearFor(gear.slot)
         val newBag = ui.bag.toMutableList()
         newBag[bagIndex] = oldGear
-        updateHeroAt(heroIdx, h.withGear(gear.slot, gear))
-        val newMaxHp = calcTeamMaxHp()
-        ui = ui.copy(bag = newBag, teamMaxHp = newMaxHp, teamHp = min(newMaxHp, ui.teamHp))
+        var updated = h.withGear(gear.slot, gear)
+        val newMax = heroStats(updated).maxHp
+        if (updated.isAlive) updated = updated.copy(hp = min(newMax, updated.hp))
+        updateHeroAt(heroIdx, updated)
+        ui = ui.copy(bag = newBag)
         recordGearAction()
         onHaptic?.invoke(HapticEvent.LIGHT)
         refreshTurnQueue()
@@ -1349,16 +1416,11 @@ class GameEngine(
     }
 
     // ==============================================
-    // 🌐 NEUTRAL CARD ASSIGNMENT (1-TAP TO ANY HERO DECK!)
+    // 🌐 NEUTRAL CARD ASSIGNMENT
     // ==============================================
     fun openAssignNeutralCard(card: CardInstance, shopIdx: Int = -1, shopPrice: Int = 0, onDone: (() -> Unit)? = null) {
         neutralAfterAction = onDone
-        ui = ui.copy(
-            overlay = Overlay.ASSIGN_NEUTRAL,
-            pendingNeutralCard = card,
-            pendingNeutralShopIdx = shopIdx,
-            pendingNeutralShopPrice = shopPrice
-        )
+        ui = ui.copy(overlay = Overlay.ASSIGN_NEUTRAL, pendingNeutralCard = card, pendingNeutralShopIdx = shopIdx, pendingNeutralShopPrice = shopPrice)
     }
 
     fun assignPendingNeutralCardToHero(heroIdx: Int) {
@@ -1375,16 +1437,8 @@ class GameEngine(
             nextShop = nextShop.copy(neutralCards = nextList)
         }
 
-        ui = ui.copy(
-            gold = nextGold,
-            shopState = nextShop,
-            overlay = Overlay.NONE,
-            pendingNeutralCard = null,
-            pendingNeutralShopIdx = -1,
-            pendingNeutralShopPrice = 0
-        )
+        ui = ui.copy(gold = nextGold, shopState = nextShop, overlay = Overlay.NONE, pendingNeutralCard = null, pendingNeutralShopIdx = -1, pendingNeutralShopPrice = 0)
         onHaptic?.invoke(HapticEvent.WIN)
-        emitFeedback("🌐 → ${h.name}!", 0xFF22D3EE)
         persistActiveRun()
         val cb = neutralAfterAction; neutralAfterAction = null; cb?.invoke()
     }
@@ -1396,53 +1450,51 @@ class GameEngine(
         if (ui.screen in setOf(Screen.REWARD, Screen.BOSS_RELIC, Screen.END)) return
         onHaptic?.invoke(HapticEvent.WIN)
 
-        // Strip Trauma cards from every hero deck
-        val cleanParty = ui.party.map { h -> h.copy(deck = h.deck.filter { it.type != CardType.TRAUMA }) }
         val goldGain = ui.enemies.sumOf { it.gold }
         val isElite = ui.enemies.any { it.elite }
         val xpGain = if (isElite) 35 else if (ui.floor % 5 == 0) 50 else 22
+        val postHeal = if (hasRelic("bossVital")) 8 else 3
 
-        var hpGainFromLevels = 0
-        val leveledParty = cleanParty.map { h ->
+        // Level up & revive KO'd heroes at 35% HP so no one stays dead forever
+        val leveledParty = ui.party.map { h ->
             var lv = h.level
             var xp = h.xp + xpGain
+            var hpGain = postHeal
             while (xp >= lv * 40) {
                 xp -= lv * 40
                 lv++
-                hpGainFromLevels += 4
+                hpGain += 4
             }
-            h.copy(level = lv, xp = xp)
+            val tmp = h.copy(level = lv, xp = xp)
+            val maxH = heroStats(tmp).maxHp
+            val nextHp = if (!h.isAlive) max(1, (maxH * 0.35).roundToInt()) else min(maxH, h.hp + hpGain)
+            tmp.copy(hp = nextHp)
         }
-        val newMaxHp = calcTeamMaxHp(leveledParty)
+
         val newMeta = ui.meta.copy(
             bestFloor = max(ui.meta.bestFloor, ui.floor),
-            stats = ui.meta.stats.copy(act1Cleared = ui.meta.stats.act1Cleared || ui.floor >= 5)
+            stats = ui.meta.stats.copy(
+                totalElitesKilled = ui.meta.stats.totalElitesKilled + if (isElite) 1 else 0,
+                act1Cleared = ui.meta.stats.act1Cleared || ui.floor >= 5,
+                act2Cleared = ui.meta.stats.act2Cleared || ui.floor >= 10
+            )
         )
         ui = ui.copy(
             party = leveledParty,
             gold = ui.gold + goldGain,
             elitesKilled = ui.elitesKilled + if (isElite) 1 else 0,
-            teamMaxHp = newMaxHp,
-            teamHp = min(newMaxHp, ui.teamHp + hpGainFromLevels),
-            meta = newMeta
+            meta = newMeta,
+            actingEnemyIdx = -1,
+            enemyTelegraphText = null
         )
         onPersistMeta?.invoke(newMeta)
 
-        if (!ui.endless && ui.floor == 15) {
-            finishRun(won = true)
-            return
-        }
-        if (!ui.endless && (ui.floor == 5 || ui.floor == 10)) {
-            openBossRelicDraft(if (ui.floor == 5) 1 else 2)
-            return
-        }
+        if (!ui.endless && ui.floor == 15) { finishRun(won = true); return }
+        if (!ui.endless && (ui.floor == 5 || ui.floor == 10)) { openBossRelicDraft(if (ui.floor == 5) 1 else 2); return }
 
         val showRewards: () -> Unit = {
             val notes = mutableListOf("+$goldGain🪙", "+${xpGain}XP")
-            if (rng.nextDouble() < 0.45) {
-                giveRandomPotion()?.let { notes.add("🧪${it.icon}") }
-            }
-            // Draft 2 Hero Signature Cards (from all 5 signature skills of party heroes!) + 1 Neutral Card!
+            if (rng.nextDouble() < 0.45) giveRandomPotion()?.let { notes.add("🧪${it.icon}") }
             val heroPool = ui.party.flatMap { HeroDatabase.BY_ID[it.id]?.signatureCards ?: emptyList() }.distinct()
             val heroPicks = heroPool.shuffled(rng).take(2)
             val neutralPool = if (isElite) CardDatabase.ALL_NEUTRAL_IDS else CardDatabase.NEUTRAL_COMMON_IDS
@@ -1450,18 +1502,12 @@ class GameEngine(
             val upgradeChance = if (isElite) 0.35 else 0.14
             val choices = (heroPicks + neutralPick).map { id -> createCardInstance(id, rng.nextDouble() < upgradeChance) }
 
-            ui = ui.copy(
-                screen = Screen.REWARD,
-                overlay = Overlay.NONE,
-                rewardBanner = notes.joinToString(" • "),
-                rewardCards = choices
-            )
+            ui = ui.copy(screen = Screen.REWARD, overlay = Overlay.NONE, rewardBanner = notes.joinToString(" • "), rewardCards = choices)
             persistActiveRun()
         }
 
         if (isElite || rng.nextDouble() < 0.65) {
-            val loot = GearDatabase.randomLoot(getAct(), isElite, nextGearUid++, rng)
-            openLootGearOverlay(loot, bagIndex = -1, onDone = showRewards)
+            openLootGearOverlay(GearDatabase.randomLoot(getAct(), isElite, nextGearUid++, rng), bagIndex = -1, onDone = showRewards)
         } else {
             showRewards()
         }
@@ -1469,9 +1515,8 @@ class GameEngine(
 
     fun pickRewardCard(index: Int) {
         val card = ui.rewardCards.getOrNull(index) ?: return
-        if (card.neutral) {
-            openAssignNeutralCard(card, onDone = { nextFloorChoice() })
-        } else {
+        if (card.neutral) openAssignNeutralCard(card, onDone = { nextFloorChoice() })
+        else {
             val hIdx = ui.party.indexOfFirst { it.id == card.ownerHeroId }.coerceAtLeast(0)
             val h = ui.party[hIdx]
             updateHeroAt(hIdx, h.copy(deck = h.deck + card))
@@ -1480,30 +1525,23 @@ class GameEngine(
         }
     }
 
-    fun skipReward() {
-        ui = ui.copy(gold = ui.gold + 15)
-        onHaptic?.invoke(HapticEvent.LIGHT)
-        nextFloorChoice()
-    }
+    fun skipReward() { ui = ui.copy(gold = ui.gold + 15); onHaptic?.invoke(HapticEvent.LIGHT); nextFloorChoice() }
 
     private fun openBossRelicDraft(act: Int) {
-        healTeam((ui.teamMaxHp * 0.5).roundToInt())
-        reduceStress(100)
+        healAndReviveAllPercent(0.55)
         val pool = EnemyDatabase.BOSS_RELICS.filter { r -> !hasRelic(r.id) }.shuffled(rng).take(2)
         ui = ui.copy(screen = Screen.BOSS_RELIC, overlay = Overlay.NONE, bossRelicAct = act, bossRelicChoices = pool)
         persistActiveRun()
     }
 
     fun pickBossRelic(relic: BossRelic) {
-        val nextRelics = ui.relics + relic
-        ui = ui.copy(relics = nextRelics)
+        ui = ui.copy(relics = ui.relics + relic)
         when (relic.id) {
             "bossDraw" -> ui = ui.copy(cardsPerTurn = ui.cardsPerTurn + 1)
             "bossAp" -> ui = ui.copy(maxAp = ui.maxAp + 1)
-            "bossCalm" -> ui = ui.copy(bonusMaxHp = ui.bonusMaxHp + 24, teamHp = ui.teamHp + 24)
+            "bossVital" -> ui = ui.copy(party = ui.party.map { it.copy(hp = it.hp + 12) })
             "bossWind" -> ui = ui.copy(party = ui.party.map { it.copy(baseSpd = it.baseSpd + 24) })
         }
-        ui = ui.copy(teamMaxHp = calcTeamMaxHp())
         onHaptic?.invoke(HapticEvent.WIN)
         nextFloorChoice()
     }
@@ -1513,15 +1551,12 @@ class GameEngine(
         ui = ui.copy(floor = nextFloor, overlay = Overlay.NONE, shopState = null)
         persistActiveRun()
 
-        if (nextFloor % 5 == 0) {
-            startBattle(RoomType.BOSS)
-            return
-        }
+        if (nextFloor % 5 == 0) { startBattle(RoomType.BOSS); return }
 
         val pos = ((nextFloor - 1) % 5) + 1
         val opts = when (pos) {
             4 -> listOf(
-                PathOption(RoomType.CAMPFIRE, "🔥", "แคมป์ก่อนบอส", "ฟื้นเลือด+คลายเครียด หรือ อัปการ์ด"),
+                PathOption(RoomType.CAMPFIRE, "🔥", "แคมป์ก่อนบอส", "ฟื้นเลือดทั้งทีม 50% หรือ อัปการ์ด"),
                 PathOption(RoomType.SHOP, "🛒", "ร้านค้า (🌐การ์ดทั่วไป)", "ซื้อการ์ดทั่วไป / อุปกรณ์ / ยา (🪙${ui.gold})")
             )
             3 -> listOf(
@@ -1549,8 +1584,7 @@ class GameEngine(
     }
 
     fun campfireRest() {
-        healTeam((ui.teamMaxHp * 0.45).roundToInt())
-        reduceStress(50)
+        healAndReviveAllPercent(0.50)
         onHaptic?.invoke(HapticEvent.SHIELD)
         nextFloorChoice()
     }
@@ -1570,14 +1604,11 @@ class GameEngine(
             onHaptic?.invoke(HapticEvent.WIN)
             nextFloorChoice()
         } else {
-            val nextDeck = h.deck.filter { it.uid != cardUid }
-            updateHeroAt(heroIdx, h.copy(deck = nextDeck))
+            updateHeroAt(heroIdx, h.copy(deck = h.deck.filter { it.uid != cardUid }))
             val sh = ui.shopState
             if (ui.cardPickerReturnToShop && sh != null) {
                 ui = ui.copy(gold = ui.gold - sh.removePrice, shopState = sh.copy(removedUsed = true), screen = Screen.SHOP)
-            } else {
-                nextFloorChoice()
-            }
+            } else nextFloorChoice()
             onHaptic?.invoke(HapticEvent.LIGHT)
         }
         persistActiveRun()
@@ -1630,34 +1661,26 @@ class GameEngine(
 
     fun chooseEventOption(choiceIndex: Int) {
         when (ui.activeEventId) {
-            0 -> { // Ancient Armory
-                if (choiceIndex == 0) {
-                    val epic = GearDatabase.randomLoot(3, true, nextGearUid++, rng)
-                    openLootGearOverlay(epic, bagIndex = -1, onDone = { nextFloorChoice() })
-                } else {
-                    ui = ui.copy(gold = ui.gold + 45)
-                    onHaptic?.invoke(HapticEvent.WIN)
-                    nextFloorChoice()
-                }
+            0 -> {
+                if (choiceIndex == 0) openLootGearOverlay(GearDatabase.randomLoot(3, true, nextGearUid++, rng), bagIndex = -1, onDone = { nextFloorChoice() })
+                else { ui = ui.copy(gold = ui.gold + 45); onHaptic?.invoke(HapticEvent.WIN); nextFloorChoice() }
             }
-            1 -> { // Spring of Sanity
-                if (choiceIndex == 0) {
-                    healTeam(26); reduceStress(100); onHaptic?.invoke(HapticEvent.SHIELD); nextFloorChoice()
-                } else {
+            1 -> {
+                if (choiceIndex == 0) { healAndReviveAllPercent(0.60); onHaptic?.invoke(HapticEvent.SHIELD); nextFloorChoice() }
+                else {
                     val rid = CardDatabase.NEUTRAL_RARE_IDS[rng.nextInt(CardDatabase.NEUTRAL_RARE_IDS.size)]
                     openAssignNeutralCard(createCardInstance(rid), onDone = { nextFloorChoice() })
                 }
             }
-            else -> { // Wandering Alchemist
-                if (choiceIndex == 0) {
-                    giveRandomPotion(); giveRandomPotion(); onHaptic?.invoke(HapticEvent.SHIELD); nextFloorChoice()
-                } else {
+            else -> {
+                if (choiceIndex == 0) { giveRandomPotion(); giveRandomPotion(); onHaptic?.invoke(HapticEvent.SHIELD); nextFloorChoice() }
+                else {
                     val leveled = ui.party.map { h ->
                         var lv = h.level; var xp = h.xp + 50
                         while (xp >= lv * 40) { xp -= lv * 40; lv++ }
                         h.copy(level = lv, xp = xp)
                     }
-                    ui = ui.copy(party = leveled, teamMaxHp = calcTeamMaxHp(leveled))
+                    ui = ui.copy(party = leveled)
                     onHaptic?.invoke(HapticEvent.WIN)
                     nextFloorChoice()
                 }
@@ -1668,7 +1691,7 @@ class GameEngine(
     private fun finishRun(won: Boolean) {
         savedRunCache = null
         onPersistRun?.invoke(null)
-        val shards = ((ui.floor * 5 + ui.elitesKilled * 12 + if (won) 50 else 0) * (1.0 + (ui.ascension - 1) * 0.35)).roundToInt()
+        val shards = ((ui.floor * 6 + ui.elitesKilled * 12 + if (won) 50 else 0) * (1.0 + (ui.ascension - 1) * 0.35)).roundToInt()
         val nextMaxAsc = if (won && ui.ascension == ui.meta.maxAscension && ui.meta.maxAscension < 5) ui.meta.maxAscension + 1 else ui.meta.maxAscension
         val newMeta = ui.meta.copy(
             shards = ui.meta.shards + shards,
@@ -1676,62 +1699,69 @@ class GameEngine(
             maxAscension = nextMaxAsc,
             stats = ui.meta.stats.copy(gameCleared = ui.meta.stats.gameCleared || won)
         )
-        ui = ui.copy(
-            screen = Screen.END,
-            overlay = Overlay.NONE,
-            meta = newMeta,
-            hasSavedRun = false,
-            endWon = won,
-            endShardsEarned = shards,
-            selectedAscension = nextMaxAsc
-        )
+        ui = ui.copy(screen = Screen.END, overlay = Overlay.NONE, meta = newMeta, hasSavedRun = false, endWon = won, endShardsEarned = shards, selectedAscension = nextMaxAsc)
         onPersistMeta?.invoke(newMeta)
         onHaptic?.invoke(if (won) HapticEvent.WIN else HapticEvent.HEAVY)
     }
 
     fun enterEndlessMode() {
         ui = ui.copy(endless = true)
-        healTeam((ui.teamMaxHp * 0.5).roundToInt())
-        reduceStress(100)
+        healAndReviveAllPercent(0.55)
         onHaptic?.invoke(HapticEvent.WIN)
         nextFloorChoice()
     }
 
     // ==============================================
-    // INTERNAL HELPERS
+    // INDIVIDUAL HERO HEALING & HELPERS
     // ==============================================
-    private fun healTeam(amount: Int) {
-        val actual = min(ui.teamMaxHp - ui.teamHp, amount)
-        if (actual > 0) {
-            ui = ui.copy(teamHp = ui.teamHp + actual)
-            emitFeedback("❤️+$actual", 0xFF4ADE80)
+    private fun healHeroAt(heroIdx: Int, amount: Int) {
+        val h = ui.party.getOrNull(heroIdx) ?: return
+        if (!h.isAlive) return
+        val maxH = heroStats(h).maxHp
+        updateHeroAt(heroIdx, h.copy(hp = min(maxH, h.hp + amount)))
+        emitFeedback("❤️+$amount", 0xFF4ADE80)
+    }
+
+    private fun healLowestHero(amount: Int) {
+        val target = ui.party.mapIndexed { i, h -> i to h }
+            .filter { it.second.isAlive }
+            .minByOrNull { it.second.hp.toDouble() / heroStats(it.second).maxHp } ?: return
+        healHeroAt(target.first, amount)
+    }
+
+    private fun healAllLivingHeroes(amount: Int) {
+        val next = ui.party.map { h ->
+            if (!h.isAlive) h
+            else h.copy(hp = min(heroStats(h).maxHp, h.hp + amount))
         }
+        ui = ui.copy(party = next)
+        emitFeedback("❤️+$amount ทีม", 0xFF4ADE80)
+    }
+
+    private fun healAndReviveAll(amount: Int) {
+        val next = ui.party.map { h ->
+            val maxH = heroStats(h).maxHp
+            val base = if (h.isAlive) h.hp else 0
+            h.copy(hp = min(maxH, base + amount))
+        }
+        ui = ui.copy(party = next)
+        emitFeedback("✨ ฟื้นทีม +$amount", 0xFF4ADE80)
+    }
+
+    private fun healAndReviveAllPercent(pct: Double) {
+        val next = ui.party.map { h ->
+            val maxH = heroStats(h).maxHp
+            val gain = max(1, (maxH * pct).roundToInt())
+            val base = if (h.isAlive) h.hp else 0
+            h.copy(hp = min(maxH, base + gain))
+        }
+        ui = ui.copy(party = next)
     }
 
     private fun gainShield(amount: Int) {
         ui = ui.copy(teamShield = ui.teamShield + amount)
         onHaptic?.invoke(HapticEvent.SHIELD)
         emitFeedback("🛡️+$amount", 0xFF38BDF8)
-    }
-
-    private fun reduceStress(amount: Int) {
-        ui = ui.copy(teamStress = max(0, ui.teamStress - amount))
-    }
-
-    private fun addStress(raw: Int) {
-        val synRes = if (ui.synergies.any { it.contains("ทีมสมดุล") }) 0.15 else 0.0
-        val resist = 1.0 - ui.meta.talents.resolve * 0.12 - (if (hasRelic("bossCalm")) 0.40 else 0.0) - synRes
-        val amt = max(4, (raw * max(0.25, resist)).roundToInt())
-        val next = min(100, ui.teamStress + amt)
-        if (next >= 100) {
-            val victimIdx = rng.nextInt(ui.party.size)
-            val v = ui.party[victimIdx]
-            updateHeroAt(victimIdx, v.copy(discardPile = v.discardPile + createCardInstance("trauma")))
-            ui = ui.copy(teamStress = 35)
-            emitFeedback("🧠 จิตแตก!", 0xFFE879F9)
-        } else {
-            ui = ui.copy(teamStress = next)
-        }
     }
 
     private fun giveRandomPotion(): PotionItem? {

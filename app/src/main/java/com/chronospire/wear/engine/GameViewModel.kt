@@ -28,19 +28,39 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     private var enemyJob: Job? = null
+    private var flashJob: Job? = null
 
     private fun sync() {
         _uiState.value = engine.state
     }
 
+    /**
+     * Clear 2-phase enemy turn animation so the player ALWAYS sees:
+     * 1) 650ms Telegraph: which enemy is glowing red & which hero it is targeting
+     * 2) 700ms Impact: damage/block flash right on the targeted hero before advancing!
+     */
     private fun runEnemySequenceIfNeeded(enemyStarts: Boolean) {
         if (!enemyStarts) return
         enemyJob?.cancel()
         enemyJob = viewModelScope.launch {
             var keepGoing = true
             while (keepGoing) {
-                delay(480L)
-                keepGoing = engine.resolveEnemyTurn()
+                delay(650L)
+                engine.executeEnemyImpact()
+                sync()
+                delay(700L)
+                keepGoing = engine.finishEnemyTurnAndAdvance()
+                sync()
+            }
+        }
+    }
+
+    private fun scheduleClearHitFlash() {
+        flashJob?.cancel()
+        flashJob = viewModelScope.launch {
+            delay(550L)
+            if (engine.state.isPlayerTurn) {
+                engine.clearCombatFlashes()
                 sync()
             }
         }
@@ -48,6 +68,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openHome() { enemyJob?.cancel(); engine.openHome(); sync() }
     fun toggleHeroSelection(heroId: String) { engine.toggleHeroSelection(heroId); sync() }
+    fun buyLockedHero(heroId: String) { engine.buyLockedHero(heroId); sync() }
     fun changeAscension(delta: Int) { engine.changeAscension(delta); sync() }
     fun openTalents() { engine.openTalents(); sync() }
     fun buyTalent(talentId: String) { engine.buyTalent(talentId); sync() }
@@ -71,7 +92,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTargetEnemy(idx: Int) { engine.selectTargetEnemy(idx); sync() }
-    fun playCard(handIndex: Int) { engine.playCard(handIndex); sync() }
+    fun playCard(handIndex: Int) {
+        if (engine.playCard(handIndex)) {
+            sync()
+            scheduleClearHitFlash()
+        }
+    }
     fun endHeroTurn() {
         val enemyStarts = engine.endHeroTurn()
         sync()
@@ -81,8 +107,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun chooseEpiphany(optionId: String) { engine.chooseEpiphany(optionId); sync() }
     fun openOverlay(overlay: Overlay) { engine.openOverlay(overlay); sync() }
     fun closeOverlay() { engine.closeOverlay(); sync() }
-    fun usePotion(slotIndex: Int) { engine.usePotion(slotIndex); sync() }
-    fun castEgoSkill(heroIdx: Int) { engine.castEgoSkill(heroIdx); sync() }
+    fun usePotion(slotIndex: Int) { engine.usePotion(slotIndex); sync(); scheduleClearHitFlash() }
+    fun castEgoSkill(heroIdx: Int) { engine.castEgoSkill(heroIdx); sync(); scheduleClearHitFlash() }
 
     fun equipPendingLootToHero(heroIdx: Int) { engine.equipPendingLootToHero(heroIdx); sync() }
     fun stashPendingLoot() { engine.stashPendingLoot(); sync() }
