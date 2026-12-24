@@ -66,6 +66,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun openHome() { enemyJob?.cancel(); engine.openHome(); sync() }
     fun openTalents() { engine.openTalents(); sync() }
     fun openFarmTower() { engine.openFarmTower(); sync() }
+    fun openPermanentArmory() { engine.openPermanentArmory(); sync() }
     fun toggleHeroSelection(heroId: String) { engine.toggleHeroSelection(heroId); sync() }
     fun buyLockedHero(heroId: String) { engine.buyLockedHero(heroId); sync() }
     fun changeAscension(delta: Int) { engine.changeAscension(delta); sync() }

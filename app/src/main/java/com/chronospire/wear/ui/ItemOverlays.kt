@@ -673,7 +673,7 @@ fun UnitDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameView
             val e = state.enemies.getOrNull(state.inspectUnitIdx)
             if (e != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnemyAvatar(e.templateId, size = 32.dp)
+                    EnemyAvatar(e.templateId, role = e.role, size = 32.dp)
                     Column {
                         Text("${e.role.icon} ${e.displayName(lang)}", color = Color(0xFFFDA4AF), fontSize = 12.sp, fontWeight = FontWeight.Black)
                         Text("❤️${e.hp}/${e.maxHp} • 🛡️${e.block} • 💨${e.spd}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)

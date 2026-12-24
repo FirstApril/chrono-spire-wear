@@ -119,160 +119,356 @@ private fun PillButton(
 }
 
 // ==============================================
-// SCREEN 0: MINIMALIST TITLE SCREEN (EN PRIMARY + LIVE TH TOGGLE)
+// SCREEN 0: ULTRA-MINIMAL OLED TITLE SCREEN (EXACT v26 DEMO DESIGN)
 // ==============================================
 @Composable
 fun TitleScreen(state: GameUiState, vm: GameViewModel) {
     val lang = state.lang
+    val badgeText = when {
+        state.meta.wins > 0 -> "🏆 ${state.meta.wins}  •  F${state.meta.bestFloor}"
+        state.meta.bestFloor > 0 -> "BEST F${state.meta.bestFloor}"
+        else -> "WEAR OS ROGUELITE"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .padding(horizontal = 28.dp, vertical = 26.dp),
+            .padding(horizontal = 30.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        Text("⏳", fontSize = 26.sp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("CHRONO SPIRE", color = Color(0xFFFB923C), fontSize = 15.sp, fontWeight = FontWeight.Black)
+        ChronoBladeEmblem(size = 54.dp)
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                tr(lang, "การ์ด Roguelite จอนาฬิกา • v2.0", "Wear OS Card Roguelite • v2.0"),
-                color = Color(0xFFA1A1AA), fontSize = 8.5.sp, fontWeight = FontWeight.Bold
+                text = "CHRONO SPIRE",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.6.sp,
+                maxLines = 1
             )
             Text(
-                "💎 ${state.meta.shards}  •  🏆 ${state.meta.wins}  •  📖 ${vm.engine.getDiscoveredRecipeCount()}/24",
-                color = Color(0xFF67E8F9), fontSize = 8.5.sp, fontWeight = FontWeight.Black
+                text = badgeText,
+                color = Color(0xFFA1A1AA),
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                maxLines = 1
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            PillButton(
-                text = "▶ ${tr(lang, "เข้าเล่น", "PLAY")}",
-                bgColor = Color(0xFFF97316),
-                textColor = Color.Black,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { vm.openHome() }
-            )
-            PillButton(
-                text = if (lang == AppLang.EN) "🌐 EN → ไทย" else "🌐 ไทย → EN",
-                bgColor = Color(0xFF18181B),
-                textColor = Color(0xFFE4E4E7),
-                onClick = { vm.toggleLanguage() }
-            )
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(Color(0xFFFBBF24))
+                    .clickable { vm.openHome() }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "▶ ${tr(lang, "เริ่มเล่น", "PLAY")}",
+                    color = Color.Black,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            if (state.hasSavedRun) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(Color.Black)
+                        .border(1.4.dp, Color(0xFF34D399), CircleShape)
+                        .clickable { vm.resumeSavedRun() }
+                        .padding(vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "▶ F${state.savedRunFloor}",
+                        color = Color(0xFF6EE7B7),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+            }
+        }
+
+        // Sleek Segmented EN | ไทย Pill Switcher
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color.Black)
+                .border(1.dp, Color(0xFF3F3F46), CircleShape)
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (lang == AppLang.EN) Color.White else Color.Transparent)
+                    .clickable { if (lang != AppLang.EN) vm.toggleLanguage() }
+                    .padding(horizontal = 10.dp, vertical = 2.5.dp)
+            ) {
+                Text("EN", color = if (lang == AppLang.EN) Color.Black else Color(0xFFA1A1AA), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (lang == AppLang.TH) Color.White else Color.Transparent)
+                    .clickable { if (lang != AppLang.TH) vm.toggleLanguage() }
+                    .padding(horizontal = 10.dp, vertical = 2.5.dp)
+            ) {
+                Text("ไทย", color = if (lang == AppLang.TH) Color.Black else Color(0xFFA1A1AA), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+            }
         }
     }
 }
 
 // ==============================================
-// SCREEN 1: HOME — 11 HEROES, DIFFICULTY, STASH, FARM, TALENTS, SPIRE
+// SCREEN 1: ULTRA-MINIMAL 1-SCREEN CIRCULAR SQUAD HUB (EXACT v26 DEMO LAYOUT!)
 // ==============================================
 @Composable
 fun HomePartyScreen(state: GameUiState, vm: GameViewModel) {
     val lang = state.lang
-    val unlockedCount = HeroDatabase.ALL.count { HeroDatabase.isUnlocked(it, state.meta) }
     val diff = EnemyDatabase.difficulty(state.selectedAscension)
     val packed = state.stashSelectedIndices.size
     val cap = vm.engine.getMaxBagSlots()
+    val ready = state.selectedPartyIds.size == 3
+    val pickedNames = state.selectedPartyIds.mapNotNull { HeroDatabase.BY_ID[it]?.name(lang) }.joinToString(" • ")
 
-    CircularModalFrame(
-        title = "⏳ ${tr(lang, "จัดทีม", "SQUAD")} ($unlockedCount/${HeroDatabase.ALL.size})",
-        titleColor = Color(0xFFFB923C),
-        subtitle = "💎${state.meta.shards} • ${diff.icon}${diff.name(lang)} (${diff.cap(lang)})"
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Quick Top Row: Language + Shared Item Stash (Loadout/Craft/Recipes)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            PillButton(
-                text = "🧪 ${tr(lang, "คลัง", "STASH")} $packed/$cap",
-                bgColor = Color(0xFF3B0764),
-                textColor = Color(0xFFE9D5FF),
-                modifier = Modifier.weight(1.3f),
-                onClick = { vm.openItemStash("pack") }
-            )
-            PillButton(
-                text = if (lang == AppLang.EN) "🌐EN" else "🌐TH",
-                bgColor = Color(0xFF18181B),
-                textColor = Color(0xFF67E8F9),
-                modifier = Modifier.weight(0.7f),
-                onClick = { vm.toggleLanguage() }
-            )
-        }
-
-        // 11 Heroes Grid (2-col)
-        HeroDatabase.ALL.chunked(2).forEach { pair ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                pair.forEach { hero ->
-                    val unlocked = HeroDatabase.isUnlocked(hero, state.meta)
-                    val picked = hero.id in state.selectedPartyIds
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(if (picked) Color(0xFF431407) else if (!unlocked) Color(0xFF09090B) else Color(0xFF141418))
-                            .border(
-                                width = if (picked) 1.5.dp else 0.9.dp,
-                                color = if (picked) Color(0xFFFB923C) else if (!unlocked) Color(0xFF581C87) else Color(0xFF3F3F46),
-                                shape = RoundedCornerShape(11.dp)
-                            )
-                            .clickable { vm.toggleHeroSelection(hero.id) }
-                            .padding(vertical = 4.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        HeroAvatar(hero.id, size = 22.dp, locked = !unlocked)
-                        Text(hero.name(lang), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            text = if (unlocked) "${hero.elem.icon} 💨${hero.spd}" else "🔒 💎${hero.shardCost}",
-                            color = if (unlocked) Color(0xFF67E8F9) else Color(0xFFC4B5FD),
-                            fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1
-                        )
-                    }
-                }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+        // Row 1: Compact Top Header (‹ Back | 3/3 | 💎Shards)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFF52525B), CircleShape)
+                    .clickable { vm.openTitle() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("‹", color = Color(0xFFD4D4D8), fontSize = 11.sp, fontWeight = FontWeight.Black)
+            }
+            Text("${state.selectedPartyIds.size}/3", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.8f), CircleShape)
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
+            ) {
+                Text("💎${state.meta.shards}", color = Color(0xFFDDD6FE), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
             }
         }
 
-        // Difficulty Selector (Easy / Normal / Hard / Hell)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PillButton("−", onClick = { vm.changeAscension(-1) })
-            Text("${diff.icon} ${diff.name(lang)}", color = Color(0xFFFDE047), fontSize = 9.sp, fontWeight = FontWeight.Black)
-            PillButton("+", onClick = { vm.changeAscension(1) })
-        }
-
-        if (state.hasSavedRun) {
-            PillButton(
-                text = "▶️ ${tr(lang, "ต่อชั้น", "RESUME F")}${state.savedRunFloor}",
-                bgColor = Color(0xFF065F46),
-                textColor = Color(0xFFA7F3D0),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { vm.resumeSavedRun() }
-            )
-        }
-
-        val ready = state.selectedPartyIds.size == 3
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            PillButton(
-                text = "⚔️ ${tr(lang, "หอฟาร์ม", "FARM")}",
-                bgColor = Color(0xFF0C4A6E),
-                textColor = Color(0xFFBAE6FD),
-                modifier = Modifier.weight(1f),
-                enabled = ready,
-                onClick = { vm.openFarmTower() }
-            )
-            PillButton(
-                text = "💎 ${tr(lang, "อัปถาวร", "TALENTS")}",
-                bgColor = Color(0xFF4C1D95),
-                textColor = Color(0xFFDDD6FE),
-                modifier = Modifier.weight(1f),
-                onClick = { vm.openTalents() }
-            )
-        }
-
-        PillButton(
-            text = if (ready) "⚔️ ${tr(lang, "ลุยหอคอย!", "ENTER SPIRE!")}" else "${tr(lang, "เลือก", "PICK")} ${state.selectedPartyIds.size}/3",
-            bgColor = Color(0xFFF97316),
-            textColor = Color.Black,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = ready,
-            onClick = { vm.launchRun() }
+        // Row 2: Selected Party Preview (1 crisp amber line)
+        Text(
+            text = if (pickedNames.isNotEmpty()) pickedNames else tr(lang, "เลือกฮีโร่ 3 ตัว", "Pick 3 Heroes"),
+            color = Color(0xFFFCD34D),
+            fontSize = 7.8.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+
+        // Row 3: Bounded 3-Column Scrollable Hero Grid (Keeps ALL action buttons visible on 1 screen!)
+        val gridScroll = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(gridScroll),
+            verticalArrangement = Arrangement.spacedBy(3.5.dp)
+        ) {
+            HeroDatabase.ALL.chunked(3).forEach { rowHeroes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.5.dp)
+                ) {
+                    rowHeroes.forEach { hero ->
+                        val unlocked = HeroDatabase.isUnlocked(hero, state.meta)
+                        val picked = hero.id in state.selectedPartyIds
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (picked) Color(0xFF1F1404) else Color.Black)
+                                .border(
+                                    width = if (picked) 1.4.dp else 0.8.dp,
+                                    color = when {
+                                        picked -> Color(0xFFFBBF24)
+                                        !unlocked -> Color(0xFF581C87)
+                                        else -> Color(0xFF3F3F46)
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { vm.toggleHeroSelection(hero.id) }
+                                .padding(vertical = 3.5.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(contentAlignment = Alignment.BottomEnd) {
+                                HeroAvatar(hero.id, size = 21.dp, locked = !unlocked)
+                                if (!unlocked) {
+                                    Text("🔒", fontSize = 7.sp)
+                                }
+                            }
+                            Text(
+                                text = hero.name(lang),
+                                color = if (picked) Color(0xFFFEF08A) else if (unlocked) Color.White else Color(0xFFA1A1AA),
+                                fontSize = 7.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    repeat(3 - rowHeroes.size) { Spacer(modifier = Modifier.weight(1f)) }
+                }
+            }
+        }
+
+        // Row 4: Compact Difficulty Selector + Resume pill
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(19.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFF52525B), CircleShape)
+                    .clickable { vm.changeAscension(-1) },
+                contentAlignment = Alignment.Center
+            ) { Text("−", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black) }
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.85f), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text("${diff.icon} ${diff.name(lang)}", color = Color(0xFFBAE6FD), fontSize = 8.sp, fontWeight = FontWeight.Black)
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(19.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFF52525B), CircleShape)
+                    .clickable { vm.changeAscension(1) },
+                contentAlignment = Alignment.Center
+            ) { Text("+", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black) }
+
+            if (state.hasSavedRun) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black)
+                        .border(1.dp, Color(0xFF34D399), CircleShape)
+                        .clickable { vm.resumeSavedRun() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) { Text("▶F${state.savedRunFloor}", color = Color(0xFF6EE7B7), fontSize = 7.8.sp, fontWeight = FontWeight.Black) }
+            }
+        }
+
+        // Row 5: Dual Tower Primary Row (Solid Amber SPIRE | Cyan Outline FARM)
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (ready) 1f else 0.45f)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFBBF24))
+                    .clickable(enabled = ready) { vm.launchRun() }
+                    .padding(vertical = 5.5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (ready) "⚔️ ${tr(lang, "หอคอย", "SPIRE")}" else "${state.selectedPartyIds.size}/3",
+                    color = Color.Black,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (ready) 1f else 0.45f)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.5.dp, Color(0xFF22D3EE), CircleShape)
+                    .clickable(enabled = ready) { vm.openFarmTower() }
+                    .padding(vertical = 5.5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "🏛️ ${tr(lang, "ฟาร์ม", "FARM")}",
+                    color = Color(0xFFA5F3FC),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
+
+        // Row 6: Bottom 3-Pill Utility Bar (🎒 Armory | 🧪 Stash | 💎 UP)
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.7f), CircleShape)
+                    .clickable { vm.openPermanentArmory() }
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("🎒 ${state.meta.gearVault.size}", color = Color(0xFFFDE68A), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+
+            Box(
+                modifier = Modifier
+                    .weight(1.1f)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFFC084FC).copy(alpha = 0.85f), CircleShape)
+                    .clickable { vm.openItemStash("pack") }
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("🧪 $packed/$cap", color = Color(0xFFE9D5FF), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+                    .border(1.dp, Color(0xFFA78BFA).copy(alpha = 0.75f), CircleShape)
+                    .clickable { vm.openTalents() }
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("💎 UP", color = Color(0xFFDDD6FE), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+        }
     }
 }
 

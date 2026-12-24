@@ -125,6 +125,16 @@ class GameEngine(
         state = state.copy(screen = Screen.FARM_TOWER, overlay = Overlay.NONE)
     }
 
+    fun openPermanentArmory() {
+        val previewParty = state.selectedPartyIds.map { buildHero(it) }
+        state = state.copy(
+            party = if (state.screen == Screen.HOME || state.screen == Screen.FARM_TOWER) previewParty else state.party,
+            bag = state.meta.gearVault,
+            overlay = Overlay.PARTY_GEAR_DECK
+        )
+        emitHaptic(HapticEvent.LIGHT)
+    }
+
     fun getMaxBagSlots(meta: MetaProgress = state.meta): Int = (3 + meta.talents.bagSlots).coerceIn(3, 8)
 
     fun getTalentLevel(id: String, meta: MetaProgress = state.meta): Int = when (id) {
