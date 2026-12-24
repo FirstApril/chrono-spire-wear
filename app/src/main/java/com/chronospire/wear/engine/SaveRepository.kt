@@ -7,7 +7,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class SaveRepository(context: Context) {
-    private val prefs = context.getSharedPreferences("chrono_spire_wear_v1", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("chrono_spire_wear_v2", Context.MODE_PRIVATE)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -33,7 +33,7 @@ class SaveRepository(context: Context) {
     }
 
     companion object {
-        private const val KEY_META = "meta_v2"
-        private const val KEY_RUN = "run_v2"
+        private const val KEY_META = "meta_v26"
+        private const val KEY_RUN = "run_v26"
     }
 }

@@ -17,7 +17,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     val engine = GameEngine(
         initialMeta = saveRepo.loadMeta(),
-        initialSavedRun = saveRepo.loadRun()
+        savedRun = saveRepo.loadRun()
     ).apply {
         onHaptic = { haptics.play(it) }
         onPersistMeta = { saveRepo.saveMeta(it) }
@@ -34,11 +34,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = engine.state
     }
 
-    /**
-     * Clear 2-phase enemy turn animation so the player ALWAYS sees:
-     * 1) 650ms Telegraph: which enemy is glowing red & which hero it is targeting
-     * 2) 700ms Impact: damage/block flash right on the targeted hero before advancing!
-     */
     private fun runEnemySequenceIfNeeded(enemyStarts: Boolean) {
         if (!enemyStarts) return
         enemyJob?.cancel()
@@ -66,16 +61,40 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleLanguage() { engine.toggleLanguage(); sync() }
+    fun openTitle() { enemyJob?.cancel(); engine.openTitle(); sync() }
     fun openHome() { enemyJob?.cancel(); engine.openHome(); sync() }
+    fun openTalents() { engine.openTalents(); sync() }
+    fun openFarmTower() { engine.openFarmTower(); sync() }
     fun toggleHeroSelection(heroId: String) { engine.toggleHeroSelection(heroId); sync() }
     fun buyLockedHero(heroId: String) { engine.buyLockedHero(heroId); sync() }
     fun changeAscension(delta: Int) { engine.changeAscension(delta); sync() }
-    fun openTalents() { engine.openTalents(); sync() }
     fun buyTalent(talentId: String) { engine.buyTalent(talentId); sync() }
+
+    // Pre-run Item Stash & 24-Recipe Book
+    fun openItemStash(tab: String = "pack") { engine.openItemStash(tab); sync() }
+    fun setStashTab(tab: String) { engine.setStashTab(tab); sync() }
+    fun quickPickStashRecipe(i1: Int, i2: Int) { engine.quickPickStashRecipe(i1, i2); sync() }
+    fun toggleStashPack(idx: Int) { engine.toggleStashPack(idx); sync() }
+    fun autoPackStash() { engine.autoPackStash(); sync() }
+    fun clearStashPack() { engine.clearStashPack(); sync() }
+    fun toggleStashCraftSlot(idx: Int) { engine.toggleStashCraftSlot(idx); sync() }
+    fun executeStashCraft() { engine.executeStashCraft(); sync() }
+    fun salvageStashItem(idx: Int) { engine.salvageStashItem(idx); sync() }
+    fun extractEarlyAndReturnHome() { enemyJob?.cancel(); engine.extractEarlyAndReturnHome(); sync() }
 
     fun launchRun() {
         enemyJob?.cancel()
         engine.launchRun()
+        sync()
+        if (!engine.state.isPlayerTurn && engine.state.screen == Screen.BATTLE) {
+            runEnemySequenceIfNeeded(true)
+        }
+    }
+
+    fun launchFarmRun(tier: Int) {
+        enemyJob?.cancel()
+        engine.launchFarmRun(tier)
         sync()
         if (!engine.state.isPlayerTurn && engine.state.screen == Screen.BATTLE) {
             runEnemySequenceIfNeeded(true)
@@ -91,23 +110,42 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectTargetEnemy(idx: Int) { engine.selectTargetEnemy(idx); sync() }
+    fun selectTargetEnemy(idx: Int) { engine.selectTargetEnemy(idx); sync(); scheduleClearHitFlash() }
     fun playCard(handIndex: Int) {
         if (engine.playCard(handIndex)) {
             sync()
             scheduleClearHitFlash()
         }
     }
+    fun confirmInlineAllyPick(allyIdx: Int) {
+        if (engine.confirmInlineAllyPick(allyIdx)) {
+            sync()
+            scheduleClearHitFlash()
+        }
+    }
+    fun cancelInlineAllyPick() { engine.cancelInlineAllyPick(); sync() }
+
     fun endHeroTurn() {
         val enemyStarts = engine.endHeroTurn()
         sync()
         runEnemySequenceIfNeeded(enemyStarts)
     }
 
-    fun chooseEpiphany(optionId: String) { engine.chooseEpiphany(optionId); sync() }
+    // In-Run Item Bag, Crafting & Recipes
+    fun openPotionModal(tab: String = "use") { engine.openPotionModal(tab); sync() }
+    fun setPotionModalTab(tab: String) { engine.setPotionModalTab(tab); sync() }
+    fun quickPickBagRecipe(s1: Int, s2: Int) { engine.quickPickBagRecipe(s1, s2); sync() }
+    fun toggleCraftSlot(slotIdx: Int) { engine.toggleCraftSlot(slotIdx); sync() }
+    fun executeCraftSelected() { engine.executeCraftSelected(); sync() }
+    fun discardPotion(slotIdx: Int) { engine.discardPotion(slotIdx); sync() }
+    fun usePotion(slotIndex: Int) { engine.usePotion(slotIndex); sync(); scheduleClearHitFlash() }
+
+    // Inspection Readers & Overlays
+    fun openCardDetail(card: CardInstance) { engine.openCardDetail(card); sync() }
+    fun openUnitDetail(isHero: Boolean, idx: Int) { engine.openUnitDetail(isHero, idx); sync() }
     fun openOverlay(overlay: Overlay) { engine.openOverlay(overlay); sync() }
     fun closeOverlay() { engine.closeOverlay(); sync() }
-    fun usePotion(slotIndex: Int) { engine.usePotion(slotIndex); sync(); scheduleClearHitFlash() }
+    fun chooseEpiphany(optionId: String) { engine.chooseEpiphany(optionId); sync() }
     fun castEgoSkill(heroIdx: Int) { engine.castEgoSkill(heroIdx); sync(); scheduleClearHitFlash() }
 
     fun equipPendingLootToHero(heroIdx: Int) { engine.equipPendingLootToHero(heroIdx); sync() }
@@ -115,7 +153,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun sellPendingLoot() { engine.sellPendingLoot(); sync() }
     fun swapBagGearToHero(heroIdx: Int, bagIdx: Int) { engine.swapBagGearToHero(heroIdx, bagIdx); sync() }
     fun sellBagGear(bagIdx: Int) { engine.sellBagGear(bagIdx); sync() }
-
     fun assignPendingNeutralCardToHero(heroIdx: Int) { engine.assignPendingNeutralCardToHero(heroIdx); sync() }
 
     fun pickRewardCard(idx: Int) { engine.pickRewardCard(idx); sync() }
@@ -135,7 +172,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelCardPicker() { engine.cancelCardPicker(); sync() }
     fun buyShopNeutralCard(slotIdx: Int) { engine.buyShopNeutralCard(slotIdx); sync() }
     fun buyShopGear() { engine.buyShopGear(); sync() }
-    fun buyShopPotion() { engine.buyShopPotion(); sync() }
+    fun buyShopPotion(slotIdx: Int = 0) { engine.buyShopPotion(slotIdx); sync() }
     fun leaveShop() { engine.nextFloorChoice(); sync() }
     fun chooseEventOption(choiceIndex: Int) { engine.chooseEventOption(choiceIndex); sync() }
     fun enterEndlessMode() { engine.enterEndlessMode(); sync() }

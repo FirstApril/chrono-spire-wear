@@ -23,7 +23,7 @@ import com.chronospire.wear.ui.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep watch display awake during active play session (True OLED Black saves battery!)
+        // Keep watch display awake during active play session (True OLED Black #000 saves battery!)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             ChronoSpireWearApp()
@@ -42,7 +42,7 @@ fun ChronoSpireWearApp(vm: GameViewModel = viewModel()) {
             secondary = Color(0xFF22D3EE),
             secondaryVariant = Color(0xFF0EA5E9),
             background = Color.Black,
-            surface = Color(0xFF18181B),
+            surface = Color(0xFF141418),
             error = Color(0xFFEF4444),
             onPrimary = Color.Black,
             onSecondary = Color.Black,
@@ -57,17 +57,25 @@ fun ChronoSpireWearApp(vm: GameViewModel = viewModel()) {
                 .background(Color.Black)
         ) {
             when (state.screen) {
+                Screen.TITLE -> TitleScreen(state, vm)
                 Screen.HOME -> HomePartyScreen(state, vm)
+                Screen.FARM_TOWER -> FarmTowerScreen(state, vm)
                 Screen.TALENTS -> TalentsScreen(state, vm)
                 Screen.BATTLE -> BattleScreen(
                     state = state,
                     engine = vm.engine,
                     onSelectTarget = { vm.selectTargetEnemy(it) },
                     onPlayCard = { vm.playCard(it) },
+                    onConfirmAllyPick = { vm.confirmInlineAllyPick(it) },
+                    onCancelAllyPick = { vm.cancelInlineAllyPick() },
                     onEndTurn = { vm.endHeroTurn() },
-                    onOpenPotions = { vm.openOverlay(Overlay.POTIONS) },
+                    onOpenPotions = { vm.openPotionModal("use") },
                     onOpenEgo = { vm.openOverlay(Overlay.EGO) },
-                    onOpenGearDeck = { vm.openOverlay(Overlay.PARTY_GEAR_DECK) }
+                    onOpenGearDeck = { vm.openOverlay(Overlay.PARTY_GEAR_DECK) },
+                    onOpenLog = { vm.openOverlay(Overlay.MINI_LOG) },
+                    onOpenStatusGuide = { vm.openOverlay(Overlay.STATUS_GUIDE) },
+                    onInspectCard = { vm.openCardDetail(it) },
+                    onInspectUnit = { isHero, idx -> vm.openUnitDetail(isHero, idx) }
                 )
                 Screen.PATH -> PathChoiceScreen(state, vm)
                 Screen.REWARD -> RewardScreen(state, vm.engine, vm)

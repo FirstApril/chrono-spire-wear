@@ -1,7 +1,6 @@
 package com.chronospire.wear.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,70 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.chronospire.wear.model.GearSlot
 
 @Composable
-fun OuterWatchArcs(
-    hpRatio: Float,
-    stressRatio: Float,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val strokeWidth = 5.5.dp.toPx()
-        val inset = strokeWidth / 2f + 2.dp.toPx()
-        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-        val topLeft = Offset(inset, inset)
-
-        // Left Arc: Team HP (145° .. 215° — bottom-left to top-left)
-        drawArc(
-            color = Color.White.copy(alpha = 0.14f),
-            startAngle = 145f,
-            sweepAngle = 70f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-        if (hpRatio > 0.01f) {
-            val hpColor = when {
-                hpRatio > 0.5f -> Color(0xFF22C55E)
-                hpRatio > 0.25f -> Color(0xFFF59E0B)
-                else -> Color(0xFFEF4444)
-            }
-            drawArc(
-                color = hpColor,
-                startAngle = 145f,
-                sweepAngle = 70f * hpRatio.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-        }
-
-        // Right Arc: Team Stress (35° down to -35° — bottom-right to top-right)
-        drawArc(
-            color = Color.White.copy(alpha = 0.14f),
-            startAngle = -35f,
-            sweepAngle = 70f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-        )
-        if (stressRatio > 0.01f) {
-            val stSweep = 70f * stressRatio.coerceIn(0f, 1f)
-            drawArc(
-                color = if (stressRatio >= 0.75f) Color(0xFFE879F9) else Color(0xFFA855F7),
-                startAngle = 35f - stSweep,
-                sweepAngle = stSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-        }
-    }
-}
-
-@Composable
 fun HeroAvatar(
     heroId: String,
     size: Dp = 28.dp,
@@ -96,6 +31,7 @@ fun HeroAvatar(
 
         val (bgTop, bgBot, ring, accent) = when (heroId) {
             "ironclad" -> listOf(Color(0xFF38BDF8), Color(0xFF0F172A), Color(0xFF94A3B8), Color(0xFF38BDF8))
+            "bard" -> listOf(Color(0xFFFDE047), Color(0xFF713F12), Color(0xFFFACC15), Color(0xFFFEF08A))
             "venom" -> listOf(Color(0xFF22C55E), Color(0xFF052E16), Color(0xFF4ADE80), Color(0xFFA3E635))
             "chrono" -> listOf(Color(0xFF38BDF8), Color(0xFF1E1B4B), Color(0xFF38BDF8), Color(0xFFFDE047))
             "cleric" -> listOf(Color(0xFFFEF08A), Color(0xFF14532D), Color(0xFFFDE047), Color(0xFF4ADE80))
@@ -109,19 +45,30 @@ fun HeroAvatar(
 
         val alpha = if (locked) 0.35f else 1f
         drawCircle(
-            brush = Brush.radialGradient(listOf(bgTop.copy(alpha = alpha), bgBot.copy(alpha = alpha)), center = Offset(w * 0.5f, h * 0.35f), radius = r * 1.2f),
+            brush = Brush.radialGradient(
+                listOf(bgTop.copy(alpha = alpha), bgBot.copy(alpha = alpha)),
+                center = Offset(w * 0.5f, h * 0.35f),
+                radius = r * 1.2f
+            ),
             radius = r,
             center = c
         )
         drawCircle(color = ring.copy(alpha = alpha), radius = r, center = c, style = Stroke(width = w * 0.055f))
 
-        // Distinct Hero Silhouette & Eyes
         when (heroId) {
             "ironclad" -> {
                 drawRoundRect(Color(0xFF64748B).copy(alpha = alpha), Offset(w * 0.25f, h * 0.26f), Size(w * 0.50f, h * 0.48f), CornerRadius(w * 0.14f))
                 drawRoundRect(Color(0xFF0F172A), Offset(w * 0.30f, h * 0.44f), Size(w * 0.40f, h * 0.12f), CornerRadius(w * 0.04f))
                 drawCircle(accent.copy(alpha = alpha), w * 0.055f, Offset(w * 0.41f, h * 0.50f))
                 drawCircle(accent.copy(alpha = alpha), w * 0.055f, Offset(w * 0.59f, h * 0.50f))
+            }
+            "bard" -> {
+                // Golden Solar Halo & Musical Lyre Silhouette
+                drawCircle(accent.copy(alpha = alpha), w * 0.31f, c, style = Stroke(width = w * 0.05f))
+                drawCircle(Color(0xFFFFFBEB).copy(alpha = alpha), w * 0.17f, Offset(w * 0.50f, h * 0.52f))
+                drawCircle(Color(0xFF713F12).copy(alpha = alpha), w * 0.045f, Offset(w * 0.43f, h * 0.51f))
+                drawCircle(Color(0xFF713F12).copy(alpha = alpha), w * 0.045f, Offset(w * 0.57f, h * 0.51f))
+                drawLine(Color(0xFFFACC15).copy(alpha = alpha), Offset(w * 0.50f, h * 0.14f), Offset(w * 0.50f, h * 0.28f), strokeWidth = w * 0.06f, cap = StrokeCap.Round)
             }
             "venom", "reaper" -> {
                 val hood = Path().apply {
@@ -161,7 +108,6 @@ fun HeroAvatar(
                 drawCircle(Color(0xFFF97316).copy(alpha = alpha), w * 0.055f, Offset(w * 0.59f, h * 0.47f))
             }
             else -> {
-                // Cleric, Ranger, Vampire, Frost
                 drawCircle(Color(0xFFF8FAFC).copy(alpha = alpha * 0.9f), w * 0.20f, Offset(w * 0.50f, h * 0.50f))
                 drawCircle(bgBot.copy(alpha = alpha), w * 0.048f, Offset(w * 0.43f, h * 0.49f))
                 drawCircle(bgBot.copy(alpha = alpha), w * 0.048f, Offset(w * 0.57f, h * 0.49f))
@@ -180,17 +126,21 @@ fun EnemyAvatar(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val (body, stroke, eye) = when (templateId) {
-            "goblin", "slime", "boss1", "bramble" -> Triple(Color(0xFF16A34A), Color(0xFF86EFAC), Color(0xFFFEF08A))
-            "spider", "wraith", "darkPriest" -> Triple(Color(0xFF581C87), Color(0xFFC084FC), Color(0xFFF43F5E))
-            "wolf", "assassin" -> Triple(Color(0xFF27272A), Color(0xFFA1A1AA), Color(0xFFFB7185))
-            "flame", "drake", "boss3" -> Triple(Color(0xFFDC2626), Color(0xFFFB923C), Color(0xFFFEF08A))
-            "gargoyle", "golem", "boss2" -> Triple(Color(0xFF475569), Color(0xFF38BDF8), Color(0xFFEF4444))
+        val (body, stroke, eye) = when {
+            templateId.contains("goblin") || templateId.contains("Slime") || templateId.contains("slime") || templateId == "boss1" || templateId == "bramble" ->
+                Triple(Color(0xFF16A34A), Color(0xFF86EFAC), Color(0xFFFEF08A))
+            templateId in setOf("spider", "wraith", "darkPriest", "necromancer", "shadowImp") ->
+                Triple(Color(0xFF581C87), Color(0xFFC084FC), Color(0xFFF43F5E))
+            templateId in setOf("wolf", "assassin") ->
+                Triple(Color(0xFF27272A), Color(0xFFA1A1AA), Color(0xFFFB7185))
+            templateId in setOf("flamePriest", "warDrummer", "drake", "boss3") ->
+                Triple(Color(0xFFDC2626), Color(0xFFFB923C), Color(0xFFFEF08A))
+            templateId in setOf("gargoyle", "golem", "boss2", "mechFactory", "miniDrone") ->
+                Triple(Color(0xFF475569), Color(0xFF38BDF8), Color(0xFFEF4444))
             else -> Triple(Color(0xFF312E81), Color(0xFF818CF8), Color(0xFFFDE047))
         }
 
-        // Boss Crown or Ears
-        if (templateId.startsWith("boss")) {
+        if (templateId.startsWith("boss") || templateId == "wraith") {
             val crown = Path().apply {
                 moveTo(w * 0.28f, h * 0.26f)
                 lineTo(w * 0.36f, h * 0.08f)
@@ -204,11 +154,8 @@ fun EnemyAvatar(
 
         drawOval(color = body, topLeft = Offset(w * 0.14f, h * 0.20f), size = Size(w * 0.72f, h * 0.66f))
         drawOval(color = stroke, topLeft = Offset(w * 0.14f, h * 0.20f), size = Size(w * 0.72f, h * 0.66f), style = Stroke(width = w * 0.05f))
-
-        // Eyes
         drawCircle(eye, w * 0.075f, Offset(w * 0.39f, h * 0.49f))
         drawCircle(eye, w * 0.075f, Offset(w * 0.61f, h * 0.49f))
-        // Angry brow / mouth
         drawLine(Color(0xFF09090B), Offset(w * 0.36f, h * 0.67f), Offset(w * 0.64f, h * 0.67f), strokeWidth = w * 0.06f, cap = StrokeCap.Round)
     }
 }
