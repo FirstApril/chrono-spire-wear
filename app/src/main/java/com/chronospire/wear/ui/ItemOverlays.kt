@@ -310,22 +310,35 @@ fun InRunItemBagOverlay(state: GameUiState, engine: GameEngine, vm: GameViewMode
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(
-            text = when (state.potionModalTab) {
-                "craft" -> "⚗️ ${tr(lang, "คราฟไอเทม", "CRAFT ITEMS")} ($used/$cap)"
-                "recipes" -> "📖 ${tr(lang, "สมุดสูตรคราฟ", "RECIPES")} (${engine.getDiscoveredRecipeCount()}/24)"
-                else -> "🎒 ${tr(lang, "กระเป๋าไอเทม", "ITEM BAG")} ($used/$cap)"
-            },
-            color = Color(0xFFC084FC),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            HudIcon(
+                type = when (state.potionModalTab) {
+                    "craft" -> HudIconType.ALCHEMY
+                    "recipes" -> HudIconType.BOOK
+                    else -> HudIconType.BAG
+                },
+                size = 13.dp
+            )
+            Text(
+                text = when (state.potionModalTab) {
+                    "craft" -> "${tr(lang, "คราฟไอเทม", "CRAFT ITEMS")} ($used/$cap)"
+                    "recipes" -> "${tr(lang, "สมุดสูตรคราฟ", "RECIPES")} (${engine.getDiscoveredRecipeCount()}/24)"
+                    else -> "${tr(lang, "กระเป๋าไอเทม", "ITEM BAG")} ($used/$cap)"
+                },
+                color = OledColors.Purple,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
 
-        // 3-Tab Row: USE | CRAFT | 📖 X/24
+        // 3-Tab Row: USE | CRAFT | RECIPES (Custom Vector Icons!)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TabChip("🎒${tr(lang, "ใช้", "USE")}", state.potionModalTab == "use", Color(0xFFC084FC), Modifier.weight(1f)) { vm.setPotionModalTab("use") }
-            TabChip("⚗️${tr(lang, "คราฟ", "CRAFT")}", state.potionModalTab == "craft", Color(0xFFFBBF24), Modifier.weight(1f)) { vm.setPotionModalTab("craft") }
-            TabChip("📖${engine.getDiscoveredRecipeCount()}/24", state.potionModalTab == "recipes", Color(0xFF22D3EE), Modifier.weight(1f)) { vm.setPotionModalTab("recipes") }
+            TabChip(HudIconType.BAG, tr(lang, "ใช้", "USE"), state.potionModalTab == "use", OledColors.Purple, Modifier.weight(1f)) { vm.setPotionModalTab("use") }
+            TabChip(HudIconType.ALCHEMY, tr(lang, "คราฟ", "CRAFT"), state.potionModalTab == "craft", OledColors.Amber, Modifier.weight(1f)) { vm.setPotionModalTab("craft") }
+            TabChip(HudIconType.BOOK, "${engine.getDiscoveredRecipeCount()}/24", state.potionModalTab == "recipes", OledColors.Cyan, Modifier.weight(1f)) { vm.setPotionModalTab("recipes") }
         }
 
         when (state.potionModalTab) {
@@ -443,21 +456,34 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text(
-            text = when (state.stashModalTab) {
-                "craft" -> "⚗️ ${tr(lang, "คราฟในคลัง", "STASH CRAFT")}"
-                "recipes" -> "📖 ${tr(lang, "สมุดสูตรคราฟ", "RECIPES")} (${engine.getDiscoveredRecipeCount()}/24)"
-                else -> "🧪 ${tr(lang, "คลังไอเทม", "ITEM STASH")} ($packed/$cap)"
-            },
-            color = Color(0xFFC084FC),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Black
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            HudIcon(
+                type = when (state.stashModalTab) {
+                    "craft" -> HudIconType.ALCHEMY
+                    "recipes" -> HudIconType.BOOK
+                    else -> HudIconType.POTION
+                },
+                size = 13.dp
+            )
+            Text(
+                text = when (state.stashModalTab) {
+                    "craft" -> tr(lang, "คราฟในคลัง", "STASH CRAFT")
+                    "recipes" -> "${tr(lang, "สมุดสูตรคราฟ", "RECIPES")} (${engine.getDiscoveredRecipeCount()}/24)"
+                    else -> "${tr(lang, "คลังไอเทม", "ITEM STASH")} ($packed/$cap)"
+                },
+                color = OledColors.Purple,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TabChip("🎒${tr(lang, "พก", "PACK")}", state.stashModalTab == "pack", Color(0xFFC084FC), Modifier.weight(1f)) { vm.setStashTab("pack") }
-            TabChip("⚗️${tr(lang, "คราฟ", "CRAFT")}", state.stashModalTab == "craft", Color(0xFFFBBF24), Modifier.weight(1f)) { vm.setStashTab("craft") }
-            TabChip("📖${engine.getDiscoveredRecipeCount()}/24", state.stashModalTab == "recipes", Color(0xFF22D3EE), Modifier.weight(1f)) { vm.setStashTab("recipes") }
+            TabChip(HudIconType.BAG, tr(lang, "พก", "PACK"), state.stashModalTab == "pack", OledColors.Purple, Modifier.weight(1f)) { vm.setStashTab("pack") }
+            TabChip(HudIconType.ALCHEMY, tr(lang, "คราฟ", "CRAFT"), state.stashModalTab == "craft", OledColors.Amber, Modifier.weight(1f)) { vm.setStashTab("craft") }
+            TabChip(HudIconType.BOOK, "${engine.getDiscoveredRecipeCount()}/24", state.stashModalTab == "recipes", OledColors.Cyan, Modifier.weight(1f)) { vm.setStashTab("recipes") }
         }
 
         when (state.stashModalTab) {
@@ -476,8 +502,8 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                             .fillMaxWidth()
                             .alpha(if (isT2) 0.45f else 1f)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isSel) Color(0xFF261805) else Color(0xFF141418))
-                            .border(1.2.dp, if (isSel) Color(0xFFFDE047) else Color(0xFF3F3F46), RoundedCornerShape(10.dp))
+                            .background(if (isSel) Color(0xFF261805) else OledColors.Card)
+                            .border(1.2.dp, if (isSel) OledColors.Yellow else OledColors.Border, RoundedCornerShape(10.dp))
                             .clickable(enabled = !isT2) { vm.toggleStashCraftSlot(idx) }
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -487,7 +513,7 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                             Text("${p.icon} ${p.displayName(lang)}", color = if (isT2) Color(0xFFFEF08A) else Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(p.displayDesc(lang), color = Color(0xFFD4D4D8), fontSize = 7.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(if (isT2) "MAX" else if (isSel) "#${selPos + 1}" else "+", color = if (isSel) Color(0xFFFDE047) else Color(0xFFFBBF24), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text(if (isT2) "MAX" else if (isSel) "#${selPos + 1}" else "+", color = if (isSel) OledColors.Yellow else OledColors.Amber, fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
@@ -497,13 +523,13 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF0C0814))
-                        .border(1.dp, Color(0xFFA855F7).copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .background(OledColors.Card)
+                        .border(1.dp, OledColors.Purple.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 7.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${tr(lang, "พกเข้าหอ", "Packed")}: $packed/$cap  📦${vault.size}", color = Color(0xFFE9D5FF), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text("${tr(lang, "พกเข้าหอ", "Packed")}: $packed/$cap  (${vault.size})", color = Color(0xFFE9D5FF), fontSize = 8.sp, fontWeight = FontWeight.Black)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(
                             modifier = Modifier
@@ -515,7 +541,8 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF18181B))
+                                .background(OledColors.PillBg)
+                                .border(0.8.dp, OledColors.PillBorder, RoundedCornerShape(6.dp))
                                 .clickable { vm.clearStashPack() }
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
                         ) { Text(tr(lang, "ล้าง", "CLR"), color = Color(0xFFD4D4D8), fontSize = 7.5.sp, fontWeight = FontWeight.Black) }
@@ -524,7 +551,7 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                 if (vault.isEmpty()) {
                     Text(
                         tr(lang, "คลังว่าง — นำไอเทมที่เหลือออกจากหอมาเก็บได้!", "Stash empty — unused tower items extract here!"),
-                        color = Color(0xFFA1A1AA), fontSize = 8.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp)
+                        color = OledColors.Muted, fontSize = 8.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
                     vault.forEachIndexed { idx, p ->
@@ -534,8 +561,8 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (isPacked) Color(0xFF07261A) else Color(0xFF141418))
-                                .border(1.2.dp, if (isPacked) Color(0xFF34D399) else if (p.tier >= 2) Color(0xFFFACC15) else Color(0xFF3F3F46), RoundedCornerShape(10.dp))
+                                .background(if (isPacked) Color(0xFF07261A) else OledColors.Card)
+                                .border(1.2.dp, if (isPacked) OledColors.Emerald else if (p.tier >= 2) Color(0xFFFACC15) else OledColors.Border, RoundedCornerShape(10.dp))
                                 .clickable { vm.toggleStashPack(idx) }
                                 .padding(horizontal = 7.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -549,20 +576,23 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(if (isPacked) Color(0xFF34D399) else Color(0xFF2E1065))
+                                        .background(if (isPacked) OledColors.Emerald else Color(0xFF2E1065))
                                         .padding(horizontal = 5.dp, vertical = 3.dp)
                                 ) {
                                     Text(if (isPacked) "✓" else "+", color = if (isPacked) Color.Black else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
                                 }
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.Black)
+                                        .background(OledColors.Void)
                                         .border(1.dp, Color(0xFF7C3AED), RoundedCornerShape(6.dp))
                                         .clickable { vm.salvageStashItem(idx) }
-                                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text("+$salv💎", color = Color(0xFFC4B5FD), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                    Text("+$salv", color = Color(0xFFC4B5FD), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                    HudIcon(HudIconType.SHARD, size = 8.dp)
                                 }
                             }
                         }
@@ -575,7 +605,7 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(0xFF34D399))
+                .background(OledColors.Emerald)
                 .clickable { vm.closeOverlay() }
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         ) { Text("✓ ${tr(lang, "พร้อมลุย", "READY")}", color = Color.Black, fontSize = 9.5.sp, fontWeight = FontWeight.Black) }
@@ -584,22 +614,38 @@ fun PreRunItemStashOverlay(state: GameUiState, engine: GameEngine, vm: GameViewM
 }
 
 @Composable
-private fun TabChip(label: String, selected: Boolean, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
+private fun TabChip(
+    icon: HudIconType,
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(if (selected) accent else Color(0xFF141418))
-            .border(1.dp, accent.copy(alpha = if (selected) 1f else 0.6f), CircleShape)
+            .background(if (selected) accent else OledColors.PillBg)
+            .border(1.dp, if (selected) accent else OledColors.PillBorder, CircleShape)
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 4.5.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = if (selected) Color.Black else Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        HudIcon(icon, size = 10.dp)
+        Text(
+            text = label,
+            color = if (selected) Color.Black else Color.White,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1
+        )
     }
 }
 
 // ==============================================
 // LARGE WATCH DETAIL READERS (CARD / UNIT / STATUS / LOG)
+// Exact OLED .detail-modal styling matching v26 demo!
 // ==============================================
 @Composable
 fun CardDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameViewModel) {
@@ -609,32 +655,45 @@ fun CardDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameView
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .padding(horizontal = 26.dp, vertical = 26.dp),
+            .background(OledColors.Void)
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("${card.elem.icon} ${card.displayName(lang)}", color = Color(0xFFFDE047), fontSize = 13.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            HudIcon(card.elem.toHudIcon(), size = 15.dp)
+            Text(card.displayName(lang), color = OledColors.Yellow, fontSize = 13.5.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF141418))
-                .border(1.5.dp, Color(0xFFF97316), RoundedCornerShape(14.dp))
-                .padding(10.dp),
+                .background(OledColors.Card)
+                .border(1.5.dp, OledColors.Amber, RoundedCornerShape(14.dp))
+                .padding(11.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("⚡${card.cost} AP • ${engine.cardHeroLabel(card)}", color = Color(0xFF67E8F9), fontSize = 12.sp, fontWeight = FontWeight.Black)
-            Text(tmpl?.subText(lang) ?: "", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                VectorStatusPill(HudIconType.AP, "${card.cost} AP", OledColors.Cyan, Color(0xFFA5F3FC), iconSize = 10.dp, fontSize = 9.5.sp)
+                Text(engine.cardHeroLabel(card), color = Color(0xFF67E8F9), fontSize = 13.sp, fontWeight = FontWeight.Black)
+            }
+            Text(tmpl?.subText(lang) ?: "", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             if (card.breakDmg > 0) {
-                Text("Break: ${"◆".repeat(card.breakDmg)}", color = Color(0xFFFBBF24), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                VectorCardChip(HudIconType.BREAK, "Break ×${card.breakDmg}", OledColors.Amber, Color(0xFFFEF08A))
             }
         }
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(0xFF27272A))
+                .background(OledColors.PillBg)
+                .border(1.2.dp, OledColors.PillBorder, CircleShape)
                 .clickable { vm.closeOverlay() }
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) { Text("✕ ${tr(lang, "ปิด", "CLOSE")}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black) }
@@ -648,7 +707,7 @@ fun UnitDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameView
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(OledColors.Void)
             .verticalScroll(scroll)
             .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -658,37 +717,100 @@ fun UnitDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameView
             val h = state.party.getOrNull(state.inspectUnitIdx)
             if (h != null) {
                 val st = engine.heroStats(h)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroAvatar(h.id, size = 32.dp)
-                    Column {
-                        Text(h.displayName(lang), color = Color(0xFF67E8F9), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                        Text("❤️${h.hp}/${st.maxHp} • ⚔️${st.atk} • 💨${st.spd}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(OledColors.Card)
+                        .border(1.2.dp, OledColors.Cyan.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HeroAvatar(h.id, size = 34.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(h.displayName(lang), color = Color(0xFF67E8F9), fontSize = 12.5.sp, fontWeight = FontWeight.Black)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            VectorStatusPill(HudIconType.HEAL, "${h.hp}/${st.maxHp}", OledColors.Emerald, Color(0xFF6EE7B7), iconSize = 9.dp, fontSize = 8.5.sp)
+                            VectorStatusPill(HudIconType.ATK, "${st.atk}", OledColors.Rose, Color(0xFFFDA4AF), iconSize = 9.dp, fontSize = 8.5.sp)
+                            VectorStatusPill(HudIconType.SPD, "${st.spd}", OledColors.Cyan, Color(0xFFA5F3FC), iconSize = 9.dp, fontSize = 8.5.sp)
+                        }
                     }
                 }
-                Text("◎ ${tr(lang, "โอกาสถูกเล็ง", "Aggro")}: ${engine.getHeroAggroPct(h)}%  •  🛡️${h.shield}  •  🔰×${h.parryCount}  •  💪+${h.tempStr}", color = Color(0xFFFDE047), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text("🌟 ${h.displayEgoName(lang)}: ${h.displayEgoDesc(lang)}", color = Color(0xFFD4D4D8), fontSize = 8.5.sp, textAlign = TextAlign.Center)
-                Text("⚔️ ${h.weapon.displayName(lang)} • 🛡️ ${h.armor.displayName(lang)} • 👢 ${h.boots.displayName(lang)}", color = Color(0xFFA1A1AA), fontSize = 8.sp, textAlign = TextAlign.Center)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VectorStatusPill(HudIconType.AGGRO, "${engine.getHeroAggroPct(h)}%", OledColors.Amber, Color(0xFFFDE68A), iconSize = 9.dp, fontSize = 8.5.sp)
+                    VectorStatusPill(HudIconType.SHIELD, "${h.shield}", OledColors.Sky, Color(0xFF7DD3FC), iconSize = 9.dp, fontSize = 8.5.sp)
+                    VectorStatusPill(HudIconType.PARRY, "×${h.parryCount}", OledColors.Cyan, Color(0xFF67E8F9), iconSize = 9.dp, fontSize = 8.5.sp)
+                    VectorStatusPill(HudIconType.STR, "+${h.tempStr}", Color(0xFFFB923C), Color(0xFFFDBA74), iconSize = 9.dp, fontSize = 8.5.sp)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(OledColors.Card)
+                        .border(1.dp, OledColors.Border, RoundedCornerShape(10.dp))
+                        .padding(7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        HudIcon(HudIconType.EGO, size = 11.dp)
+                        Text(h.displayEgoName(lang), color = OledColors.Yellow, fontSize = 9.5.sp, fontWeight = FontWeight.Black)
+                    }
+                    Text(h.displayEgoDesc(lang), color = Color(0xFFE4E4E7), fontSize = 8.5.sp, textAlign = TextAlign.Center)
+                    Text("${h.weapon.displayName(lang)} • ${h.armor.displayName(lang)} • ${h.boots.displayName(lang)}", color = OledColors.Muted, fontSize = 8.sp, textAlign = TextAlign.Center)
+                }
             }
         } else {
             val e = state.enemies.getOrNull(state.inspectUnitIdx)
             if (e != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnemyAvatar(e.templateId, role = e.role, size = 32.dp)
-                    Column {
-                        Text("${e.role.icon} ${e.displayName(lang)}", color = Color(0xFFFDA4AF), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                        Text("❤️${e.hp}/${e.maxHp} • 🛡️${e.block} • 💨${e.spd}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(OledColors.Card)
+                        .border(1.2.dp, OledColors.Rose.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EnemyAvatar(e.templateId, role = e.role, size = 34.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(e.displayName(lang), color = Color(0xFFFDA4AF), fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            VectorStatusPill(HudIconType.HEAL, "${e.hp}/${e.maxHp}", OledColors.Crimson, Color(0xFFFECDD3), iconSize = 9.dp, fontSize = 8.5.sp)
+                            if (e.block > 0) VectorStatusPill(HudIconType.SHIELD, "${e.block}", OledColors.Sky, Color(0xFF7DD3FC), iconSize = 9.dp, fontSize = 8.5.sp)
+                            VectorStatusPill(HudIconType.SPD, "${e.spd}", OledColors.Cyan, Color(0xFFA5F3FC), iconSize = 9.dp, fontSize = 8.5.sp)
+                        }
                     }
                 }
-                Text("${tr(lang, "แพ้ธาตุ", "Weak")}: ${e.weak.joinToString(" ") { it.icon }}  •  ◆${e.tenacity}/${e.maxTenacity}", color = Color(0xFFFBBF24), fontSize = 9.sp, fontWeight = FontWeight.Black)
-                Text("${tr(lang, "สกิลวนรอบ", "Skill Pattern")}:", color = Color(0xFF67E8F9), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
-                e.pattern.forEachIndexed { i, p ->
-                    val isNow = i == (e.intentIdx % e.pattern.size)
-                    Text(
-                        text = "${if (isNow) "▶ " else "• "}${p.label}",
-                        color = if (isNow) Color(0xFFFDE047) else Color(0xFFE4E4E7),
-                        fontSize = 9.sp,
-                        fontWeight = if (isNow) FontWeight.Black else FontWeight.Normal
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("${tr(lang, "แพ้ธาตุ", "Weak")}:", color = OledColors.Amber, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    e.weak.forEach { w -> HudIcon(w.toHudIcon(), size = 12.dp) }
+                    VectorStatusPill(HudIconType.BREAK, "${e.tenacity}/${e.maxTenacity}", OledColors.Amber, Color(0xFFFEF08A), iconSize = 9.dp, fontSize = 8.5.sp)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(OledColors.Card)
+                        .border(1.dp, OledColors.Border, RoundedCornerShape(10.dp))
+                        .padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("${tr(lang, "สกิลวนรอบ", "Skill Pattern")}:", color = Color(0xFF67E8F9), fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+                    e.pattern.forEachIndexed { i, p ->
+                        val isNow = i == (e.intentIdx % e.pattern.size)
+                        Text(
+                            text = "${if (isNow) "▶ " else "• "}${p.label}",
+                            color = if (isNow) OledColors.Yellow else Color(0xFFE4E4E7),
+                            fontSize = 9.5.sp,
+                            fontWeight = if (isNow) FontWeight.Black else FontWeight.Normal
+                        )
+                    }
                 }
             }
         }
@@ -696,7 +818,8 @@ fun UnitDetailReaderOverlay(state: GameUiState, engine: GameEngine, vm: GameView
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(0xFF27272A))
+                .background(OledColors.PillBg)
+                .border(1.2.dp, OledColors.PillBorder, CircleShape)
                 .clickable { vm.closeOverlay() }
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) { Text("✕ ${tr(lang, "ปิด", "CLOSE")}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black) }
@@ -711,30 +834,65 @@ fun StatusGuideOverlay(state: GameUiState, engine: GameEngine, vm: GameViewModel
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(OledColors.Void)
             .verticalScroll(scroll)
             .padding(horizontal = 24.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text("ⓘ ${tr(lang, "สถานะในสนาม", "BATTLE STATUS")}", color = Color(0xFF67E8F9), fontSize = 11.sp, fontWeight = FontWeight.Black)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            HudIcon(HudIconType.INFO, size = 13.dp)
+            Text(tr(lang, "สถานะในสนาม", "BATTLE STATUS"), color = Color(0xFF67E8F9), fontSize = 11.sp, fontWeight = FontWeight.Black)
+        }
         state.party.filter { it.isAlive }.forEach { h ->
-            Text(
-                "${h.displayName(lang)}: ◎${engine.getHeroAggroPct(h)}% 🛡️${h.shield} 🔰×${h.parryCount} 💪+${h.tempStr} ✴️${h.thorns}",
-                color = Color(0xFF6EE7B7), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(OledColors.Card)
+                    .border(1.dp, OledColors.Cyan.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(h.displayName(lang), color = Color(0xFF6EE7B7), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VectorStatusPill(HudIconType.AGGRO, "${engine.getHeroAggroPct(h)}%", OledColors.Amber, Color(0xFFFDE68A))
+                    if (h.shield > 0) VectorStatusPill(HudIconType.SHIELD, "${h.shield}", OledColors.Sky, Color(0xFF7DD3FC))
+                    if (h.parryCount > 0) VectorStatusPill(HudIconType.PARRY, "×${h.parryCount}", OledColors.Cyan, Color(0xFF67E8F9))
+                    if (h.tempStr > 0) VectorStatusPill(HudIconType.STR, "+${h.tempStr}", Color(0xFFFB923C), Color(0xFFFDBA74))
+                    if (h.thorns > 0) VectorStatusPill(HudIconType.THORNS, "${h.thorns}", OledColors.Amber, Color(0xFFFEF08A))
+                }
+            }
         }
         state.enemies.filter { it.hp > 0 }.forEach { e ->
-            Text(
-                "${e.displayName(lang)}: ${if (e.tauntTurns > 0) "🧲TAUNT(${e.tauntTurns}T) " else ""}☠️${e.poison} 🔥${e.burn} 💢${e.vulnerable} ⬇${e.weakened}",
-                color = Color(0xFFFDA4AF), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(OledColors.Card)
+                    .border(1.dp, OledColors.Rose.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(e.displayName(lang), color = Color(0xFFFDA4AF), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (e.tauntTurns > 0) VectorStatusPill(HudIconType.TAUNT, "${e.tauntTurns}T", OledColors.Amber, Color(0xFFFEF08A))
+                    if (e.poison > 0) VectorStatusPill(HudIconType.POISON, "${e.poison}", Color(0xFFA3E635), Color(0xFFECFCCB))
+                    if (e.burn > 0) VectorStatusPill(HudIconType.BURN, "${e.burn}", Color(0xFFFB923C), Color(0xFFFED7AA))
+                    if (e.vulnerable > 0) VectorStatusPill(HudIconType.VULNERABLE, "${e.vulnerable}", OledColors.Rose, Color(0xFFFECDD3))
+                    if (e.weakened > 0) VectorStatusPill(HudIconType.WEAKENED, "${e.weakened}", OledColors.Violet, Color(0xFFDDD6FE))
+                    if (e.tauntTurns == 0 && e.poison == 0 && e.burn == 0 && e.vulnerable == 0 && e.weakened == 0) {
+                        Text(tr(lang, "ปกติ", "Clear"), color = OledColors.Muted, fontSize = 8.sp)
+                    }
+                }
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(0xFF27272A))
+                .background(OledColors.PillBg)
+                .border(1.2.dp, OledColors.PillBorder, CircleShape)
                 .clickable { vm.closeOverlay() }
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) { Text("✕ ${tr(lang, "ปิด", "CLOSE")}", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Black) }
@@ -749,15 +907,18 @@ fun MiniLogOverlay(state: GameUiState, vm: GameViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(OledColors.Void)
             .verticalScroll(scroll)
             .padding(horizontal = 24.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text("📜 ${tr(lang, "บันทึกการต่อสู้", "BATTLE LOG")}", color = Color(0xFFFCD34D), fontSize = 11.sp, fontWeight = FontWeight.Black)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            HudIcon(HudIconType.BOOK, size = 13.dp)
+            Text(tr(lang, "บันทึกการต่อสู้", "BATTLE LOG"), color = Color(0xFFFCD34D), fontSize = 11.sp, fontWeight = FontWeight.Black)
+        }
         if (state.battleLog.isEmpty()) {
-            Text(tr(lang, "ยังไม่มีบันทึก", "No events yet"), color = Color(0xFF71717A), fontSize = 9.sp)
+            Text(tr(lang, "ยังไม่มีบันทึก", "No events yet"), color = OledColors.Muted, fontSize = 9.sp)
         } else {
             state.battleLog.take(18).forEach { entry ->
                 Text(
@@ -765,7 +926,12 @@ fun MiniLogOverlay(state: GameUiState, vm: GameViewModel) {
                     color = if (entry.isEnemy) Color(0xFFFDA4AF) else Color(0xFFBAE6FD),
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(OledColors.Card)
+                        .border(0.8.dp, OledColors.Border, RoundedCornerShape(7.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.5.dp)
                 )
             }
         }
@@ -773,7 +939,8 @@ fun MiniLogOverlay(state: GameUiState, vm: GameViewModel) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(0xFF27272A))
+                .background(OledColors.PillBg)
+                .border(1.2.dp, OledColors.PillBorder, CircleShape)
                 .clickable { vm.closeOverlay() }
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) { Text("✕ ${tr(lang, "ปิด", "CLOSE")}", color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Black) }

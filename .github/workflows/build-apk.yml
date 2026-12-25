@@ -33,13 +33,13 @@ jobs:
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Rename APK for Release
-        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v2.1.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v2.2.0.apk
 
       - name: Upload Wear OS Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChronoSpireWear-v2.1.0-apk
-          path: ChronoSpireWear-v2.1.0.apk
+          name: ChronoSpireWear-v2.2.0-apk
+          path: ChronoSpireWear-v2.2.0.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Release Assets
@@ -47,16 +47,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v2.1.0 >/dev/null 2>&1; then
-            gh release upload v2.1.0 ChronoSpireWear-v2.1.0.apk --clobber
+          if gh release view v2.2.0 >/dev/null 2>&1; then
+            gh release upload v2.2.0 ChronoSpireWear-v2.2.0.apk --clobber
           else
-            gh release create v2.1.0 ChronoSpireWear-v2.1.0.apk \
+            gh release create v2.2.0 ChronoSpireWear-v2.2.0.apk \
               --target "${{ github.ref_name }}" \
               --latest \
-              --title "Chrono Spire Wear OS v2.1.0" \
-              --notes "อัปเกรดหน้าตา UI ให้ตรงเดโม v26 แบบมินิมอลจอกลม OLED 100%:
-          - หน้าเข้าเกมใหม่: โลโก้เวกเตอร์ Chrono-Blade สีทอง (ตัดอีโมจิทิ้ง) + ปุ่ม PLAY เหลืองทอง + ปุ่มสลับภาษา EN | ไทย แบบเม็ดยา
-          - หน้าจัดทีมใหม่ (จบใน 1 หน้าจอไม่ต้องเลื่อนยาว): ตารางฮีโร่ 3 คอลัมน์แบบกระชับ พร้อมเห็นปุ่ม SPIRE / FARM / 🎒คลังของ / 🧪คลังไอเทม / 💎UP ครบในหน้าเดียว
-          - หน้าต่อสู้ใหม่: เพิ่มแถบคิวความเร็ว (Speed Turn Queue), แถบเป้า HSR, ไอคอนอาชีพมอนสเตอร์ (โล่/ฮีล/แตรบัพ/ไข่เรียก/มงกุฎบอส), พื้นดำสนิท OLED และแถบบันทึก Mini Log ด้านล่าง
-          - อัปเกรดภาพเวกเตอร์ฮีโร่ทั้ง 11 ตัวให้ละเอียดตรงตามเดโม v26"
+              --title "Chrono Spire Wear OS v2.2.0 — 100% Pixel-Exact v26 Parity" \
+              --notes "อัปเกรด UI/UX ให้เหมือนเดโม v26 แบบ 100% เป๊ะทุกพิกเซลบนจอ OLED กลม:
+          - ไอคอนเวกเตอร์วาดเองกว่า 40 แบบ (HudIcons) ตัดอีโมจิบน HUD ออกทั้งหมด (AP, EGO, พิษ, ไฟ, โล่, Parry, ยั่วยุ, ล็อก, อาวุธ, ธาตุ, หนังสือสูตร, ขวดยา)
+          - สเกลหน้าจอ 480×480 Proportional Stage เป๊ะทุกตำแหน่งเหมือนเดโม v26 ทั้งหน้า Title, หน้าจัดทีม 1 หน้าจอ, และหน้าต่อสู้
+          - ระบบการ์ดแบบ 3-Card Fan Carousel (ใบกลางใหญ่ 248×98u + ใบแง้มซ้ายขวา 98×74u) ปัดซ้าย/ขวาเปลี่ยนใบ ปัดขึ้น/แตะเพื่อใช้ กดค้างอ่านรายละเอียด + ป้ายแท็กเวกเตอร์
+          - พาเลตสีดำสนิท OLED (#000000 / #080B11 / #232B38) แถบสีแยกฝ่ายซ้าย-ขวา ช่องสถานะแบบ VectorStatusPill และหน้าต่างอ่านรายละเอียดจอกว้างอ่านง่าย"
           fi
