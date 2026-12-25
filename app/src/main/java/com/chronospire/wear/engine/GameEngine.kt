@@ -99,6 +99,11 @@ class GameEngine(
         emitHaptic(HapticEvent.LIGHT)
     }
 
+    fun toggleBatterySaver() {
+        persistMeta(state.meta.copy(batterySaver = !state.meta.batterySaver))
+        emitHaptic(HapticEvent.LIGHT)
+    }
+
     fun openTitle() {
         state = state.copy(screen = Screen.TITLE, overlay = Overlay.NONE)
     }
@@ -2366,15 +2371,56 @@ class GameEngine(
         val party = state.party.toMutableList()
         val h = party.getOrNull(heroIdx) ?: return
         val old = h.gearFor(gear.slot)
+        val oldMax = heroStats(h).maxHp
         bag.removeAt(bagIdx)
-        if (old.templateId !in setOf("wIron", "aLeather", "bCloth")) bag.add(old)
-        party[heroIdx] = h.withGear(gear.slot, gear)
+        if (old.templateId !in setOf("wIron", "aLeather", "bCloth")) bag.add(bagIdx.coerceAtMost(bag.size), old)
+        val updatedRaw = h.withGear(gear.slot, gear)
+        val newMax = heroStats(updatedRaw).maxHp
+        val updated = if (updatedRaw.hp > 0) updatedRaw.copy(hp = (updatedRaw.hp + max(0, newMax - oldMax)).coerceAtMost(newMax)) else updatedRaw
+        party[heroIdx] = updated
         val m = state.meta
-        persistMeta(m.copy(stats = m.stats.copy(totalGearActions = m.stats.totalGearActions + 1)))
+        val isPerm = state.isFarmRun || state.screen == Screen.HOME || state.screen == Screen.FARM_TOWER
+        persistMeta(
+            m.copy(
+                gearVault = if (isPerm) bag else m.gearVault,
+                stats = m.stats.copy(totalGearActions = m.stats.totalGearActions + 1)
+            )
+        )
         state = state.copy(party = party, bag = bag)
         syncPartyGearToMeta()
         saveActiveRun()
         emitHaptic(HapticEvent.SHIELD)
+    }
+
+    fun cardUpgradeCost(card: CardInstance): Int? {
+        if (card.upgraded) return null
+        return if (card.rarity == CardRarity.RARE) 32 else 22
+    }
+
+    fun upgradeCardFromDeck(heroIdx: Int, cardUid: Int) {
+        if (!state.isPlayerTurn && state.screen == Screen.BATTLE) return
+        val h = state.party.getOrNull(heroIdx) ?: return
+        val target = h.deck.firstOrNull { it.uid == cardUid } ?: return
+        val cost = cardUpgradeCost(target) ?: return
+        if (state.gold < cost) return
+
+        fun up(c: CardInstance): CardInstance =
+            if (c.uid == cardUid && !c.upgraded) c.copy(upgraded = true, value = c.value + if (c.type == CardType.ATTACK) 3 else 2) else c
+
+        updateHero(heroIdx) { hero ->
+            hero.copy(
+                deck = hero.deck.map { up(it) },
+                drawPile = hero.drawPile.map { up(it) },
+                discardPile = hero.discardPile.map { up(it) }
+            )
+        }
+        state = state.copy(
+            gold = max(0, state.gold - cost),
+            hand = state.hand.map { up(it) }
+        )
+        addLog("⚒️ ${target.displayName(state.lang)}+ (-${cost}🪙)")
+        saveActiveRun()
+        emitHaptic(HapticEvent.WIN)
     }
 
     fun sellBagGear(bagIdx: Int) {

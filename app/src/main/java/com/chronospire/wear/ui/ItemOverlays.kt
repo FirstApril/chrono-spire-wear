@@ -844,6 +844,44 @@ fun StatusGuideOverlay(state: GameUiState, engine: GameEngine, vm: GameViewModel
             HudIcon(HudIconType.INFO, size = 13.dp)
             Text(tr(lang, "สถานะในสนาม", "BATTLE STATUS"), color = Color(0xFF67E8F9), fontSize = 11.sp, fontWeight = FontWeight.Black)
         }
+        // Quick Normal vs Battery Saver Mode Toggle (Mid-Battle Accessible!)
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(OledColors.PillBg)
+                .border(1.dp, OledColors.PillBorder, CircleShape)
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (!state.batterySaver) OledColors.Cyan else Color.Transparent)
+                    .clickable { if (state.batterySaver) vm.toggleBatterySaver() }
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = tr(lang, "ปกติ (อนิเมชัน)", "NORMAL"),
+                    color = if (!state.batterySaver) Color.Black else OledColors.Muted,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (state.batterySaver) OledColors.Emerald else Color.Transparent)
+                    .clickable { if (!state.batterySaver) vm.toggleBatterySaver() }
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = tr(lang, "ประหยัดแบต", "ECO"),
+                    color = if (state.batterySaver) Color.Black else OledColors.Muted,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+        }
         state.party.filter { it.isAlive }.forEach { h ->
             Column(
                 modifier = Modifier

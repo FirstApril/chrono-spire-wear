@@ -624,6 +624,7 @@ data class MetaTalents(
 @Serializable
 data class MetaProgress(
     val lang: AppLang = AppLang.EN,
+    val batterySaver: Boolean = false,
     val shards: Int = 40,
     val maxAscension: Int = 4,
     val wins: Int = 0,
@@ -785,4 +786,5 @@ data class GameUiState(
     val lastFeedback: FloatingFeedback? = null
 ) {
     val lang: AppLang get() = meta.lang
+    val batterySaver: Boolean get() = meta.batterySaver
 }

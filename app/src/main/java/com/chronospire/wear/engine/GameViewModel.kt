@@ -62,6 +62,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleLanguage() { engine.toggleLanguage(); sync() }
+    fun toggleBatterySaver() { engine.toggleBatterySaver(); sync() }
+    fun upgradeCardFromDeck(heroIdx: Int, cardUid: Int) { engine.upgradeCardFromDeck(heroIdx, cardUid); sync() }
     fun openTitle() { enemyJob?.cancel(); engine.openTitle(); sync() }
     fun openHome() { enemyJob?.cancel(); engine.openHome(); sync() }
     fun openTalents() { engine.openTalents(); sync() }

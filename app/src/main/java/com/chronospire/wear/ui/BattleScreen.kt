@@ -2,6 +2,20 @@
 
 package com.chronospire.wear.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +48,7 @@ import kotlin.math.abs
 /**
  * Pixel-Exact 480x480 Proportional Stage BattleScreen matching chrono_spire_watch_demo.html v26!
  * Zero OS emojis on the HUD — 100% custom vector icons (HudIcons.kt) + exact OLED palette.
+ * Smooth spring/slide animations in Normal Mode; 100% disabled in Battery Saver (ECO) Mode.
  */
 @Composable
 fun BattleScreen(
@@ -52,6 +68,7 @@ fun BattleScreen(
     onInspectUnit: (Boolean, Int) -> Unit
 ) {
     val lang = state.lang
+    val eco = state.batterySaver
     val isAllyPicking = state.inlineAllyPickCard != null
     val tauntIdx = engine.activeTauntEnemyIndex()
     val livingEnemies = state.enemies.withIndex().filter { it.value.hp > 0 }
@@ -59,9 +76,14 @@ fun BattleScreen(
     val activeHero = state.party.getOrNull(state.activeHeroIdx)
 
     var focusedIdx by remember { mutableIntStateOf(0) }
+    var slideDir by remember { mutableIntStateOf(1) }
+    var liveDragX by remember { mutableFloatStateOf(0f) }
+    var liveDragY by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(state.hand.size, state.activeHeroIdx) {
         if (state.hand.isEmpty()) focusedIdx = 0
         else if (focusedIdx >= state.hand.size) focusedIdx = state.hand.lastIndex
+        liveDragX = 0f
+        liveDragY = 0f
     }
 
     BoxWithConstraints(
@@ -179,16 +201,18 @@ fun BattleScreen(
             // =================================================================
             // ROW 3: HSR Selected Target Info Bar (Y: 68u, X: 88u, W: 304u, H: 22u)
             // =================================================================
-            val targetBg = when {
+            val targetBgRaw = when {
                 isAllyPicking -> Color(0xFF052418)
                 tauntIdx >= 0 -> Color(0xFF2B1503)
                 else -> Color(0xFF180509)
             }
-            val targetBorder = when {
+            val targetBorderRaw = when {
                 isAllyPicking -> OledColors.Emerald
                 tauntIdx >= 0 -> OledColors.Amber
                 else -> OledColors.Crimson.copy(alpha = 0.85f)
             }
+            val targetBg = if (eco) targetBgRaw else animateColorAsState(targetBgRaw, tween(170), label = "tgtBg").value
+            val targetBorder = if (eco) targetBorderRaw else animateColorAsState(targetBorderRaw, tween(170), label = "tgtBrd").value
             Row(
                 modifier = Modifier
                     .offset(x = dp(88f), y = dp(68f))
@@ -279,7 +303,7 @@ fun BattleScreen(
                     val canPick = isAllyPicking && (hero.isAlive || state.inlineAllyPickCard?.canTargetDead == true)
                     val isRevivePick = canPick && !hero.isAlive
 
-                    val tileBg = when {
+                    val tileBgRaw = when {
                         isAllyPicking && !canPick -> Color.Black
                         isRevivePick -> Color(0xFF251B04)
                         canPick -> Color(0xFF06291C)
@@ -290,7 +314,7 @@ fun BattleScreen(
                         isActive -> Color(0xFF07202C)
                         else -> Color(0xFF041118)
                     }
-                    val tileBorder = when {
+                    val tileBorderRaw = when {
                         isAllyPicking && !canPick -> Color(0xFF27272A)
                         isRevivePick -> Color(0xFFFDE047)
                         canPick -> Color(0xFF6EE7B7)
@@ -308,11 +332,28 @@ fun BattleScreen(
                         isActive -> Color(0xFF67E8F9)
                         else -> Color(0xFF0891B2).copy(alpha = 0.65f)
                     }
+                    val tileBg = if (eco) tileBgRaw else animateColorAsState(tileBgRaw, tween(170), label = "hBg$idx").value
+                    val tileBorder = if (eco) tileBorderRaw else animateColorAsState(tileBorderRaw, tween(170), label = "hBrd$idx").value
+                    val displayRatio = if (eco) ratio else animateFloatAsState(ratio, tween(260), label = "hHp$idx").value
+                    val targetScale = when {
+                        wasHit -> 0.95f
+                        canPick || isActive -> 1.025f
+                        else -> 1f
+                    }
+                    val heroScale = if (eco) 1f else animateFloatAsState(
+                        targetScale,
+                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                        label = "hSc$idx"
+                    ).value
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(dp(44f))
+                            .graphicsLayer {
+                                scaleX = heroScale
+                                scaleY = heroScale
+                            }
                             .alpha(if ((isAllyPicking && !canPick) || (!hero.isAlive && !canPick)) 0.38f else 1f)
                             .clip(RoundedCornerShape(dp(12f)))
                             .background(tileBg)
@@ -401,7 +442,7 @@ fun BattleScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
-                                            .fillMaxWidth(ratio)
+                                            .fillMaxWidth(displayRatio)
                                             .background(
                                                 when {
                                                     ratio > 0.45f -> OledColors.Emerald
@@ -510,7 +551,7 @@ fun BattleScreen(
                             val intent = enemy.currentIntent()
                             val hpRatio = (enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
 
-                            val tileBg = when {
+                            val tileBgRaw = when {
                                 isActing -> Color(0xFF2C0810)
                                 isTauntWarn -> Color(0xFF331A04)
                                 wasHit -> Color(0xFF241404)
@@ -519,7 +560,7 @@ fun BattleScreen(
                                 isTarget -> Color(0xFF22070C)
                                 else -> Color(0xFF120407)
                             }
-                            val tileBorder = when {
+                            val tileBorderRaw = when {
                                 isActing -> Color(0xFFFCA5A5)
                                 isTauntWarn -> OledColors.Amber
                                 wasHit -> OledColors.Yellow
@@ -535,12 +576,40 @@ fun BattleScreen(
                                 isTarget -> OledColors.Rose
                                 else -> Color(0xFFE11D48).copy(alpha = 0.7f)
                             }
+                            val tileBg = if (eco) tileBgRaw else animateColorAsState(tileBgRaw, tween(170), label = "eBg$idx").value
+                            val tileBorder = if (eco) tileBorderRaw else animateColorAsState(tileBorderRaw, tween(170), label = "eBrd$idx").value
+                            val displayHpRatio = if (eco) hpRatio else animateFloatAsState(hpRatio, tween(260), label = "eHp$idx").value
+                            val enemyScaleTarget = when {
+                                isActing -> 1.055f
+                                wasHit -> 0.94f
+                                else -> 1f
+                            }
+                            val enemyOffsetXTarget = when {
+                                isActing -> -5f
+                                wasHit -> 4f
+                                else -> 0f
+                            }
+                            val enemyScale = if (eco) 1f else animateFloatAsState(
+                                enemyScaleTarget,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                label = "eSc$idx"
+                            ).value
+                            val enemyShiftX = if (eco) 0f else animateFloatAsState(
+                                enemyOffsetXTarget,
+                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                label = "eSh$idx"
+                            ).value
 
                             val tileMod = if (count == 1) Modifier.width(dp(172f)).height(tileH)
                             else Modifier.weight(1f).height(tileH)
 
                             Box(
                                 modifier = tileMod
+                                    .graphicsLayer {
+                                        scaleX = enemyScale
+                                        scaleY = enemyScale
+                                        translationX = enemyShiftX
+                                    }
                                     .alpha(if (isTauntLocked) 0.45f else 1f)
                                     .clip(RoundedCornerShape(dp(12f)))
                                     .background(tileBg)
@@ -613,7 +682,7 @@ fun BattleScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxHeight()
-                                                        .fillMaxWidth(hpRatio)
+                                                        .fillMaxWidth(displayHpRatio)
                                                         .background(if (isTaunting) OledColors.Amber else OledColors.Crimson)
                                                 )
                                             }
@@ -944,72 +1013,168 @@ fun BattleScreen(
                         val leftIdx = if (n >= 2) (idx - 1 + n) % n else -1
                         val rightIdx = if (n >= 3) (idx + 1) % n else -1
 
+                        val animDragX = if (eco) 0f else animateFloatAsState(
+                            targetValue = liveDragX,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            label = "cardDragX"
+                        ).value
+                        val animDragY = if (eco) 0f else animateFloatAsState(
+                            targetValue = liveDragY,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            label = "cardDragY"
+                        ).value
+
                         var dragX = 0f
                         var dragY = 0f
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pointerInput(n, idx) {
+                                .pointerInput(n, idx, eco) {
                                     detectDragGestures(
-                                        onDragStart = { dragX = 0f; dragY = 0f },
-                                        onDrag = { _, amt -> dragX += amt.x; dragY += amt.y },
+                                        onDragStart = {
+                                            dragX = 0f
+                                            dragY = 0f
+                                            if (!eco) {
+                                                liveDragX = 0f
+                                                liveDragY = 0f
+                                            }
+                                        },
+                                        onDrag = { _, amt ->
+                                            dragX += amt.x
+                                            dragY += amt.y
+                                            if (!eco) {
+                                                liveDragX = dragX.coerceIn(-90f, 90f)
+                                                liveDragY = dragY.coerceIn(-70f, 20f)
+                                            }
+                                        },
+                                        onDragCancel = {
+                                            liveDragX = 0f
+                                            liveDragY = 0f
+                                        },
                                         onDragEnd = {
                                             if (dragY < -28f && abs(dragY) > abs(dragX)) {
                                                 onPlayCard(idx)
                                             } else if (dragX < -24f && n > 1) {
+                                                slideDir = 1
                                                 focusedIdx = (idx + 1) % n
                                             } else if (dragX > 24f && n > 1) {
+                                                slideDir = -1
                                                 focusedIdx = (idx - 1 + n) % n
                                             }
+                                            liveDragX = 0f
+                                            liveDragY = 0f
                                         }
                                     )
                                 }
                         ) {
-                            // LEFT PEEK CARD (98x74u, opacity 0.46)
+                            // LEFT PEEK CARD (98x74u, opacity 0.46 — parallax shift in Normal mode)
                             if (leftIdx >= 0) {
                                 val lc = state.hand[leftIdx]
+                                val leftBoost = if (eco) 0f else (animDragX.coerceIn(0f, 80f) / 80f)
                                 PeekCardTile(
                                     card = lc,
                                     lang = lang,
                                     modifier = Modifier
                                         .align(Alignment.CenterStart)
                                         .offset(x = dp(12f))
-                                        .size(width = dp(98f), height = dp(74f)),
+                                        .size(width = dp(98f), height = dp(74f))
+                                        .graphicsLayer {
+                                            if (!eco) {
+                                                translationX = animDragX * 0.18f
+                                                scaleX = 1f + leftBoost * 0.08f
+                                                scaleY = 1f + leftBoost * 0.08f
+                                            }
+                                        },
                                     dp = { dp(it) },
                                     fsp = { fsp(it) },
-                                    onClick = { focusedIdx = leftIdx }
+                                    onClick = {
+                                        slideDir = -1
+                                        focusedIdx = leftIdx
+                                    }
                                 )
                             }
-                            // RIGHT PEEK CARD (98x74u, opacity 0.46)
+                            // RIGHT PEEK CARD (98x74u, opacity 0.46 — parallax shift in Normal mode)
                             if (rightIdx >= 0) {
                                 val rc = state.hand[rightIdx]
+                                val rightBoost = if (eco) 0f else ((-animDragX).coerceIn(0f, 80f) / 80f)
                                 PeekCardTile(
                                     card = rc,
                                     lang = lang,
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
                                         .offset(x = dp(-12f))
-                                        .size(width = dp(98f), height = dp(74f)),
+                                        .size(width = dp(98f), height = dp(74f))
+                                        .graphicsLayer {
+                                            if (!eco) {
+                                                translationX = animDragX * 0.18f
+                                                scaleX = 1f + rightBoost * 0.08f
+                                                scaleY = 1f + rightBoost * 0.08f
+                                            }
+                                        },
                                     dp = { dp(it) },
                                     fsp = { fsp(it) },
-                                    onClick = { focusedIdx = rightIdx }
+                                    onClick = {
+                                        slideDir = 1
+                                        focusedIdx = rightIdx
+                                    }
                                 )
                             }
-                            // CENTER ACTIVE CARD (248x98u)
+                            // CENTER ACTIVE CARD (248x98u — smooth slide/scale & finger drag in Normal mode)
                             val ac = state.hand[idx]
-                            ActiveCardTile(
-                                card = ac,
-                                engine = engine,
-                                affordable = ac.cost <= state.ap,
-                                lang = lang,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(width = dp(248f), height = dp(98f)),
-                                dp = { dp(it) },
-                                fsp = { fsp(it) },
-                                onTap = { onPlayCard(idx) },
-                                onLongPress = { onInspectCard(ac) }
-                            )
+                            val liftProgress = if (eco) 0f else ((-animDragY).coerceIn(0f, 55f) / 55f)
+                            val centerMod = Modifier
+                                .align(Alignment.Center)
+                                .graphicsLayer {
+                                    if (!eco) {
+                                        translationX = animDragX * 0.46f
+                                        translationY = animDragY.coerceAtMost(0f) * 0.42f
+                                        rotationZ = (animDragX * 0.045f).coerceIn(-6.5f, 6.5f)
+                                        scaleX = 1f + liftProgress * 0.055f
+                                        scaleY = 1f + liftProgress * 0.055f
+                                    }
+                                }
+
+                            if (eco) {
+                                ActiveCardTile(
+                                    card = ac,
+                                    engine = engine,
+                                    affordable = ac.cost <= state.ap,
+                                    lang = lang,
+                                    modifier = centerMod.size(width = dp(248f), height = dp(98f)),
+                                    dp = { dp(it) },
+                                    fsp = { fsp(it) },
+                                    onTap = { onPlayCard(idx) },
+                                    onLongPress = { onInspectCard(ac) }
+                                )
+                            } else {
+                                Box(modifier = centerMod) {
+                                    AnimatedContent(
+                                        targetState = ac,
+                                        transitionSpec = {
+                                            val dir = if (slideDir >= 0) 1 else -1
+                                            (slideInHorizontally(tween(190)) { fullW -> dir * (fullW / 3) } +
+                                                fadeIn(tween(160)) +
+                                                scaleIn(initialScale = 0.92f, animationSpec = tween(190))) togetherWith
+                                                (slideOutHorizontally(tween(150)) { fullW -> -dir * (fullW / 3) } +
+                                                    fadeOut(tween(120)) +
+                                                    scaleOut(targetScale = 0.92f, animationSpec = tween(150)))
+                                        },
+                                        label = "skillCarouselCard"
+                                    ) { card ->
+                                        ActiveCardTile(
+                                            card = card,
+                                            engine = engine,
+                                            affordable = card.cost <= state.ap,
+                                            lang = lang,
+                                            modifier = Modifier.size(width = dp(248f), height = dp(98f)),
+                                            dp = { dp(it) },
+                                            fsp = { fsp(it) },
+                                            onTap = { onPlayCard(idx) },
+                                            onLongPress = { onInspectCard(card) }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1029,11 +1194,23 @@ fun BattleScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(dp(3.5f)), verticalAlignment = Alignment.CenterVertically) {
                         repeat(state.hand.size) { d ->
                             val activeDot = d == focusedIdx.coerceIn(0, state.hand.lastIndex)
+                            val dotW = if (eco) (if (activeDot) dp(15f) else dp(5.5f))
+                            else animateDpAsState(
+                                targetValue = if (activeDot) dp(15f) else dp(5.5f),
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                label = "dotW$d"
+                            ).value
+                            val dotClr = if (eco) (if (activeDot) OledColors.Amber else Color(0xFF3F3F46))
+                            else animateColorAsState(
+                                targetValue = if (activeDot) OledColors.Amber else Color(0xFF3F3F46),
+                                animationSpec = tween(170),
+                                label = "dotC$d"
+                            ).value
                             Box(
                                 modifier = Modifier
-                                    .size(width = if (activeDot) dp(15f) else dp(5.5f), height = dp(5.5f))
+                                    .size(width = dotW, height = dp(5.5f))
                                     .clip(CircleShape)
-                                    .background(if (activeDot) OledColors.Amber else Color(0xFF3F3F46))
+                                    .background(dotClr)
                             )
                         }
                     }

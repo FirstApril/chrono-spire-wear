@@ -33,13 +33,13 @@ jobs:
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Rename APK for Release
-        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v2.2.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ChronoSpireWear-v2.3.0.apk
 
       - name: Upload Wear OS Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChronoSpireWear-v2.2.0-apk
-          path: ChronoSpireWear-v2.2.0.apk
+          name: ChronoSpireWear-v2.3.0-apk
+          path: ChronoSpireWear-v2.3.0.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Release Assets
@@ -47,16 +47,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v2.2.0 >/dev/null 2>&1; then
-            gh release upload v2.2.0 ChronoSpireWear-v2.2.0.apk --clobber
+          if gh release view v2.3.0 >/dev/null 2>&1; then
+            gh release upload v2.3.0 ChronoSpireWear-v2.3.0.apk --clobber
           else
-            gh release create v2.2.0 ChronoSpireWear-v2.2.0.apk \
+            gh release create v2.3.0 ChronoSpireWear-v2.3.0.apk \
               --target "${{ github.ref_name }}" \
               --latest \
-              --title "Chrono Spire Wear OS v2.2.0 — 100% Pixel-Exact v26 Parity" \
-              --notes "อัปเกรด UI/UX ให้เหมือนเดโม v26 แบบ 100% เป๊ะทุกพิกเซลบนจอ OLED กลม:
-          - ไอคอนเวกเตอร์วาดเองกว่า 40 แบบ (HudIcons) ตัดอีโมจิบน HUD ออกทั้งหมด (AP, EGO, พิษ, ไฟ, โล่, Parry, ยั่วยุ, ล็อก, อาวุธ, ธาตุ, หนังสือสูตร, ขวดยา)
-          - สเกลหน้าจอ 480×480 Proportional Stage เป๊ะทุกตำแหน่งเหมือนเดโม v26 ทั้งหน้า Title, หน้าจัดทีม 1 หน้าจอ, และหน้าต่อสู้
-          - ระบบการ์ดแบบ 3-Card Fan Carousel (ใบกลางใหญ่ 248×98u + ใบแง้มซ้ายขวา 98×74u) ปัดซ้าย/ขวาเปลี่ยนใบ ปัดขึ้น/แตะเพื่อใช้ กดค้างอ่านรายละเอียด + ป้ายแท็กเวกเตอร์
-          - พาเลตสีดำสนิท OLED (#000000 / #080B11 / #232B38) แถบสีแยกฝ่ายซ้าย-ขวา ช่องสถานะแบบ VectorStatusPill และหน้าต่างอ่านรายละเอียดจอกว้างอ่านง่าย"
+              --title "Chrono Spire Wear OS v2.3.0 — Gear & Deck Parity + Normal/Eco Animations" \
+              --notes "อัปเดตหน้า GEAR & DECK ให้เหมือนเดโม 100% + เพิ่มระบบอนิเมชันแยกโหมดปกติ / โหมดประหยัดแบต:
+          - หน้า GEAR & DECK ใหม่ตรงเดโมเป๊ะ: แท็บเลือกฮีโร่ 3 ตัว, สลับแท็บ GEAR / DECK, แถบสเตตัส Lv/HP/ATK/SPD/CRIT, การ์ดอุปกรณ์ 3 ช่องพร้อมป้าย Affix สีทอง (✦ HP+6%), ปุ่ม ⇄ SWAP เปลี่ยนของ, ย่อย/ขายของ และอัปเกรดการ์ดจากแท็บ DECK ได้ทันที
+          - โหมดปกติ (NORMAL): เพิ่มอนิเมชันลื่นไหลครบชุด — แถบเลือกการ์ดสกิลตามนิ้ว (Finger-follow swipe + เอียง + ยกขึ้นตอนปัดใช้ + Slide/Scale เปลี่ยนใบ + จุด Carousel สปริง), แถบเลือดลด/เพิ่มแบบนุ่มนวล, แรงกระแทก/พุ่งตีของมอนและฮีโร่, และอนิเมชันสลับแท็บ/เปิดหน้าต่าง
+          - โหมดประหยัดแบต (ECO): ตัดอนิเมชันทั้งหมด 100% เป็นเฟรมนิ่งประหยัดแบตสูงสุด สลับโหมดได้ตลอดเวลาจากหน้าเข้าเกม (Title) และปุ่ม ⓘ ในฉากสู้"
           fi

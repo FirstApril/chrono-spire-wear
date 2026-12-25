@@ -213,32 +213,81 @@ fun TitleScreen(state: GameUiState, vm: GameViewModel) {
                 }
             }
 
-            // Sleek Segmented EN | ไทย Switcher
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.Black)
-                    .border(dp(1.2f), Color(0xFF3F3F46), CircleShape)
-                    .padding(dp(2.5f)),
-                verticalAlignment = Alignment.CenterVertically
+            // Sleek Segmented EN | ไทย + NORMAL | ECO Switchers
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(dp(7f))
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (lang == AppLang.EN) Color.White else Color.Transparent)
-                        .clickable { if (lang != AppLang.EN) vm.toggleLanguage() }
-                        .padding(horizontal = dp(14f), vertical = dp(4f))
+                        .background(Color.Black)
+                        .border(dp(1.2f), Color(0xFF3F3F46), CircleShape)
+                        .padding(dp(2.5f)),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("EN", color = if (lang == AppLang.EN) Color.Black else Color(0xFFA1A1AA), fontSize = fsp(12f), fontWeight = FontWeight.Black)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (lang == AppLang.EN) Color.White else Color.Transparent)
+                            .clickable { if (lang != AppLang.EN) vm.toggleLanguage() }
+                            .padding(horizontal = dp(14f), vertical = dp(4f))
+                    ) {
+                        Text("EN", color = if (lang == AppLang.EN) Color.Black else Color(0xFFA1A1AA), fontSize = fsp(11.5f), fontWeight = FontWeight.Black)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (lang == AppLang.TH) Color.White else Color.Transparent)
+                            .clickable { if (lang != AppLang.TH) vm.toggleLanguage() }
+                            .padding(horizontal = dp(14f), vertical = dp(4f))
+                    ) {
+                        Text("ไทย", color = if (lang == AppLang.TH) Color.Black else Color(0xFFA1A1AA), fontSize = fsp(11.5f), fontWeight = FontWeight.Black)
+                    }
                 }
-                Box(
+
+                Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (lang == AppLang.TH) Color.White else Color.Transparent)
-                        .clickable { if (lang != AppLang.TH) vm.toggleLanguage() }
-                        .padding(horizontal = dp(14f), vertical = dp(4f))
+                        .background(OledColors.PillBg)
+                        .border(dp(1.2f), OledColors.PillBorder, CircleShape)
+                        .padding(dp(2.5f)),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("ไทย", color = if (lang == AppLang.TH) Color.Black else Color(0xFFA1A1AA), fontSize = fsp(12f), fontWeight = FontWeight.Black)
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (!state.batterySaver) OledColors.Cyan else Color.Transparent)
+                            .clickable { if (state.batterySaver) vm.toggleBatterySaver() }
+                            .padding(horizontal = dp(11f), vertical = dp(3.5f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(dp(3f))
+                    ) {
+                        HudIcon(HudIconType.AP, size = dp(10f))
+                        Text(
+                            text = tr(lang, "ปกติ", "NORMAL"),
+                            color = if (!state.batterySaver) Color.Black else Color(0xFFA1A1AA),
+                            fontSize = fsp(10.5f),
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (state.batterySaver) OledColors.Emerald else Color.Transparent)
+                            .clickable { if (!state.batterySaver) vm.toggleBatterySaver() }
+                            .padding(horizontal = dp(11f), vertical = dp(3.5f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(dp(3f))
+                    ) {
+                        HudIcon(HudIconType.SHIELD, size = dp(10f))
+                        Text(
+                            text = tr(lang, "ประหยัดแบต", "ECO"),
+                            color = if (state.batterySaver) Color.Black else Color(0xFFA1A1AA),
+                            fontSize = fsp(10.5f),
+                            fontWeight = FontWeight.Black
+                        )
+                    }
                 }
             }
         }
@@ -948,24 +997,7 @@ fun ActiveOverlayLayer(state: GameUiState, engine: GameEngine, vm: GameViewModel
             }
         }
 
-        Overlay.PARTY_GEAR_DECK -> {
-            CircularModalFrame(title = "⚒️ ${tr(lang, "อุปกรณ์ทีม", "SQUAD GEAR")}", titleColor = Color(0xFFFBBF24), subtitle = "📦 ${state.bag.size}") {
-                state.party.forEach { h ->
-                    Text("${h.displayName(lang)}: ${h.weapon.displayName(lang)} • ${h.armor.displayName(lang)} • ${h.boots.displayName(lang)}", color = Color(0xFFE4E4E7), fontSize = 8.sp, modifier = Modifier.fillMaxWidth())
-                }
-                state.bag.forEachIndexed { bIdx, g ->
-                    ActionRowButton(
-                        title = g.displayName(lang),
-                        subtitle = g.summary(lang),
-                        trailing = "${g.sellPrice}🪙",
-                        borderColor = Color(g.tier.colorHex),
-                        leading = { GearIcon(g.slot, Color(g.tier.colorHex), size = 18.dp) },
-                        onClick = { vm.swapBagGearToHero(state.activeHeroIdx.coerceIn(0, (state.party.size - 1).coerceAtLeast(0)), bIdx) }
-                    )
-                }
-                PillButton("✕ ${tr(lang, "ปิด", "CLOSE")}") { vm.closeOverlay() }
-            }
-        }
+        Overlay.PARTY_GEAR_DECK -> PartyGearDeckOverlay(state, engine, vm)
 
         Overlay.HERO_UNLOCK -> {
             val hero = HeroDatabase.BY_ID[state.inspectLockedHeroId] ?: return

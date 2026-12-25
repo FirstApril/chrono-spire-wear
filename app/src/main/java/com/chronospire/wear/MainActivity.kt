@@ -4,6 +4,11 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,8 +92,18 @@ fun ChronoSpireWearApp(vm: GameViewModel = viewModel()) {
                 Screen.END -> EndRunScreen(state, vm)
             }
 
-            if (state.overlay != Overlay.NONE) {
-                ActiveOverlayLayer(state = state, engine = vm.engine, vm = vm)
+            if (state.batterySaver) {
+                if (state.overlay != Overlay.NONE) {
+                    ActiveOverlayLayer(state = state, engine = vm.engine, vm = vm)
+                }
+            } else {
+                AnimatedVisibility(
+                    visible = state.overlay != Overlay.NONE,
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.94f, animationSpec = tween(160)),
+                    exit = fadeOut(tween(110))
+                ) {
+                    ActiveOverlayLayer(state = state, engine = vm.engine, vm = vm)
+                }
             }
         }
     }
